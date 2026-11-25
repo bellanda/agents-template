@@ -245,6 +245,23 @@ code {
   }
 }
 
+/*
+ * Phone bottom bar offset contract (padrão da frota, 2026-11-24), pure CSS: `<MobileBottomNav>`
+ * renders `data-mobile-bottom-nav`; below `md` that publishes the bar's height here and takes
+ * over the home-indicator inset (`--app-safe-bottom` becomes 0 so nothing pads it twice).
+ * The shell content, UpdateBanner and the toaster read these two vars.
+ */
+:root {
+  --bottom-nav-h: 0px;
+  --app-safe-bottom: env(safe-area-inset-bottom);
+}
+@media (width < 48rem) {
+  :root:has([data-mobile-bottom-nav]) {
+    --bottom-nav-h: calc(3.5rem + env(safe-area-inset-bottom));
+    --app-safe-bottom: 0px;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

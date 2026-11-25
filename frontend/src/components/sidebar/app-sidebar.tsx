@@ -27,12 +27,12 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useUserId } from "@/hooks/useUserId";
+import { AGENT_CONFIG_ITEM } from "@/lib/navigation/nav-items";
+import { DEFAULT_AGENT_ID, newChatLocation } from "@/lib/navigation/new-chat";
 import { prefetchThreadMessages, type Thread } from "@/lib/api";
-import { PlusIcon, RobotIcon, SlidersHorizontalIcon, TrashIcon } from "@phosphor-icons/react";
+import { PlusIcon, RobotIcon, TrashIcon } from "@phosphor-icons/react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useCallback, useRef } from "react";
-
-const DEFAULT_AGENT_ID = "web-search-agent";
 
 export function AppSidebar() {
   const [userId] = useUserId();
@@ -45,12 +45,7 @@ export function AppSidebar() {
   const deleteMutation = useDeleteThreadMutation(userId);
 
   const handleNewChat = useCallback((): void => {
-    const lastAgentId = localStorage.getItem("lastSelectedAgentId") || DEFAULT_AGENT_ID;
-    navigate({
-      to: "/chat/$agentId",
-      params: { agentId: lastAgentId },
-      search: { session: `chat_${crypto.randomUUID().slice(0, 8)}` },
-    });
+    navigate(newChatLocation());
   }, [navigate]);
 
   const handleDeleteThread = useCallback(
@@ -150,9 +145,9 @@ export function AppSidebar() {
               New Chat
             </Button>
             <Button asChild variant="ghost" className="mt-1 w-full justify-start" size="sm">
-              <Link to="/agent-config">
-                <SlidersHorizontalIcon className="mr-2 size-4" />
-                Instruções do agente
+              <Link to={AGENT_CONFIG_ITEM.to}>
+                <AGENT_CONFIG_ITEM.icon className="mr-2 size-4" />
+                {AGENT_CONFIG_ITEM.label}
               </Link>
             </Button>
           </div>

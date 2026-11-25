@@ -27,7 +27,12 @@
     "frontend/src/lib/api/__tests__/chunked-upload.test.ts": "270a018914d9d4e8ae3f62af5a3a195f5cc45a58f6cfb06b21831849983ac61c",
     "frontend/src/test/fake-api.ts": "87a7dceb336a998f52829e0ebf80be05b5bbed84960b2a87289d1660ed6b301e",
     "frontend/src/test/__tests__/fake-api.test.ts": "8eeec22db55f92cbc9a29c1e68610d83ff04668ab511987679e7f04fa7d04995",
-    "frontend/src/lib/api/__tests__/mutation-refresh-guard.test.ts": "2cb057e6df50a954fde417649cc329c00bc5ff1340c19d97a50134281827846d"
+    "frontend/src/lib/api/__tests__/mutation-refresh-guard.test.ts": "2cb057e6df50a954fde417649cc329c00bc5ff1340c19d97a50134281827846d",
+    "frontend/src/components/ui/command-palette.tsx": "dda4c5cb9087d1b5d92d0d890df90dc4f9b242680a4cb4e6196ad4b0e7b6d234",
+    "frontend/src/components/ui/command-palette.test.tsx": "21eecb51431b428af01792cbca0d4a1475c4fafd4309399acfd303631908cf94",
+    "frontend/src/components/ui/mobile-bottom-nav.tsx": "eb8a35a785d3393f557995852485b269c5dfb17802957e4ea24843b4b95cb592",
+    "frontend/src/components/ui/mobile-bottom-nav.test.tsx": "696a203de948a60a5c8c67cf6643c2cb55f56218c329a405d463898fd74e158c",
+    "frontend/src/lib/auth/__tests__/permissions-backend-catalog.test.ts": "f004a2f556f6c80e9a237de1598e0354a55e5b8726c7c14200e1bd106ef32480"
   },
   "exceptions": {},
   "optional": "the template ships a minimal subset; a shared file it does not have is fine, but if present it must match"

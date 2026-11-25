@@ -14,6 +14,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       richColors
       className="toaster group"
       position="top-right"
+      offset={{ bottom: "calc(var(--app-safe-bottom) + var(--bottom-nav-h) + 1.5rem)" }}
+      mobileOffset={{ bottom: "calc(var(--app-safe-bottom) + var(--bottom-nav-h) + 1rem)" }}
       style={
         {
           "--normal-bg": "var(--popover)",

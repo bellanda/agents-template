@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "url";
@@ -56,6 +57,9 @@ const config = defineConfig({
       },
     },
   },
+  // jsdom by default: the fleet shared widget tests (command-palette, mobile-bottom-nav) carry no
+  // pragma; pure-logic tests opt out with `// @vitest-environment node`.
+  test: { environment: "jsdom", setupFiles: ["./src/test/setup.ts"] },
   plugins: [
     tanstackRouter({
       target: "react",
