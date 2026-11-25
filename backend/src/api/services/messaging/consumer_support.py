@@ -7,7 +7,8 @@ Two problems solved here, once, for every consumer of the app:
    platform idle (kailos NATS: 95 M messages in 2 days with an empty queue). The server answers a
    pull request the instant a message arrives, so a long timeout costs no latency; the only thing
    the short timeout bought was a prompt reaction to the stop event, and `fetch_until_stop` keeps
-   that by racing the fetch against the event.
+   that by racing the fetch against the event. It pulls ONE message per request: a batch pull held
+   a lone message until the whole window ended (see `FETCH_BATCH_SIZE`).
 
 2. `nak_unsettled_inflight` - the stop path (worker recycle every 2 h, deploy) cancels handlers
    that outlive `STOP_GRACE_SECONDS`. A cancelled handler never acks/naks (cancellation is a
@@ -32,6 +33,16 @@ log = structlog.get_logger(__name__)
 # this expires. 25 s keeps the idle rate at ~2 requests/min per consumer.
 IDLE_FETCH_TIMEOUT_SECONDS = 25.0
 
+# One message per pull request, always (prod 2026-11-25, NV Grill test chat: inbound texts waited
+# 14-19 s between the Meta webhook and the consumer; NATS showed 5-6 waiting pulls for 3 workers).
+# nats-py 2.16 `_fetch_n` (batch > 1) reads the 408 of the PREVIOUS pull, which arrives just after
+# that pull timed out on the client, as the answer to its own no-wait probe; it then opens a
+# lingering pull and, once the first message lands, waits to fill the batch until the window ends
+# (up to IDLE_FETCH_TIMEOUT_SECONDS). `_fetch_one` returns on the first message and treats the stale
+# 408 as a plain timeout. Every consumer handles one message per loop turn or spawns a task per
+# message, so a batch bought nothing. Regression test: `test_fetch_latency.py`.
+FETCH_BATCH_SIZE = 1
+
 # Messages handed out by `fetch_until_stop` that no handler has settled yet.
 # Keyed by id(): nats-py `Msg` is an eq=True dataclass, hence unhashable.
 _INFLIGHT: dict[int, Any] = {}
@@ -47,10 +58,9 @@ async def fetch_until_stop(
     sub: Any,
     stop_event: anyio.Event,
     *,
-    batch: int,
     timeout: float = IDLE_FETCH_TIMEOUT_SECONDS,
 ) -> list[Any]:
-    """`sub.fetch(batch, timeout)` that returns `[]` as soon as `stop_event` is set.
+    """`sub.fetch(1, timeout)` (at most one message) that returns `[]` as soon as `stop_event` is set.
 
     Raises exactly what `sub.fetch` raises (`TimeoutError` on an empty queue, `ServiceUnavailableError`,
     ...), so the callers' existing `except` ladders do not change. Cancellation of the caller
@@ -66,7 +76,7 @@ async def fetch_until_stop(
         async def _fetch() -> None:
             nonlocal error
             try:
-                result.extend(await sub.fetch(batch=batch, timeout=timeout))
+                result.extend(await sub.fetch(batch=FETCH_BATCH_SIZE, timeout=timeout))
             except Exception as exc:  # re-raised below, outside the task group (no ExceptionGroup)
                 error = exc
             tg.cancel_scope.cancel()

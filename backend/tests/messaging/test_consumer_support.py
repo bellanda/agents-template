@@ -45,7 +45,7 @@ def test_idle_timeout_is_long() -> None:
 
 async def test_fetch_returns_promptly_when_stop_is_set() -> None:
     stop, sub = anyio.Event(), FakeSub()
-    task = asyncio.create_task(consumer_support.fetch_until_stop(sub, stop, batch=1, timeout=30.0))
+    task = asyncio.create_task(consumer_support.fetch_until_stop(sub, stop, timeout=30.0))
     await asyncio.sleep(0.05)
     stop.set()
     assert await asyncio.wait_for(task, timeout=2) == []
@@ -53,12 +53,13 @@ async def test_fetch_returns_promptly_when_stop_is_set() -> None:
 
 async def test_fetch_propagates_empty_queue_timeout() -> None:
     with pytest.raises(TimeoutError):
-        await consumer_support.fetch_until_stop(FakeSub(), anyio.Event(), batch=1, timeout=0.05)
+        await consumer_support.fetch_until_stop(FakeSub(), anyio.Event(), timeout=0.05)
 
 
 async def test_unsettled_inflight_is_naked_with_zero_delay() -> None:
     settled, orphan = FakeMsg(), FakeMsg()
-    await consumer_support.fetch_until_stop(FakeSub([settled, orphan]), anyio.Event(), batch=2)
+    for msg in (settled, orphan):  # one message per fetch
+        await consumer_support.fetch_until_stop(FakeSub([msg]), anyio.Event())
     settled.is_acked = True
     assert await consumer_support.nak_unsettled_inflight() == 1
     assert orphan.naks == [0.0] and settled.naks == []
@@ -69,7 +70,7 @@ async def test_stop_consumers_naks_cancelled_handler_message(monkeypatch) -> Non
     msg = FakeMsg()
 
     async def slow_consumer(stop: anyio.Event) -> None:
-        await consumer_support.fetch_until_stop(FakeSub([msg]), stop, batch=1)
+        await consumer_support.fetch_until_stop(FakeSub([msg]), stop)
         await asyncio.sleep(30)  # handler outliving the grace period
 
     monkeypatch.setattr(consumers, "_CONSUMER_ENTRYPOINTS", (("slow", slow_consumer),))
