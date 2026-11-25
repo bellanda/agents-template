@@ -370,6 +370,10 @@ grande: `bun run qa:visual` limpo e os screenshots de 390/820/1440 olhados (item
 - `references/pwa-mobile.md` — PWA instalado no celular (`minimal-ui` vs standalone e por que o iOS
   ignora; afordância de recarga obrigatória via `invalidateQueries`; `useIsStandalone`/pull-to-refresh
   com as constantes reais; safe-area + `viewport-fit=cover`; metas apple-\*; checklist de manifest).
+- `references/quick-navigation.md` + `references/command-palette.tsx` + `references/mobile-bottom-nav.tsx` —
+  Ctrl+K (paleta: "Ir para" do array do menu + busca da entidade principal pelo list endpoint) e
+  barra inferior do celular (4 atalhos por papel + Menu, round-robin p/ 2 papéis, `--bottom-nav-h`,
+  esconde na conversa aberta e com teclado aberto). Padrão da frota desde 2026-11-24.
 - `references/settings-dialog.md` — hub de Settings deep-linkado (kailos canônico: `sections-config`
   com `gate`+`render`, `?settings=`, anatomia `h-[calc(100dvh-2rem)] lg:max-w-[83rem]`, header com HelpButton nos dois
   tamanhos, nav com grupos+busca, mobile nav sobreposta, membros/convites, permission gating).
