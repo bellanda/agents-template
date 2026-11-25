@@ -43,6 +43,16 @@ o checklist roteia.
   `compose.prod.yaml` com journald; rule `logs.md`); serviço que não serve rota (agent-worker, cron-worker)
   tem healthcheck por heartbeat (toca um arquivo, o healthcheck confere a idade; akmeo `compose.yaml`).
   Streams/SSE e `LISTEN` seguem o contrato de `database` → `tenancy-and-writes.md` §3 e `valkey-cache.md` §6.
+- **nginx atrás de proxy segura a conexão ociosa MAIS tempo que o proxy** (incidente 2026-11-25: iniciar
+  campanha no kailos deu "HTTP 520" e o POST nem chegou ao nginx). O Cloudflare reusa a conexão com a
+  origem por até 900 s (fixo) e o `cloudflared` por 90 s; o default do nginx é 65 s, então ele fechava
+  conexões que o proxy ainda usava, e o Cloudflare não repete POST. Quem fecha primeiro tem de ser o proxy:
+  - todo server que recebe do Cloudflare/`cloudflared` inclui `config/nginx/snippets/edge-keepalive.conf`
+    (`keepalive_timeout 905s`): `server.edge.conf` (:443) e `server.sites.conf`;
+  - no gateway central (`/opt/gateway/conf.d`, fora do git) a mesma linha vai em cada vhost e no
+    `_template.conf.disabled` (`docs/gateway-central.md` dos apps);
+  - guarda `test_cloudflare_facing_nginx_outlasts_the_proxy_keepalive` em `test_runtime_infra_config.py`.
+  O template não tem modo edge, então não leva o snippet.
 - Decisão: comece minimal (NATS sozinho cobre messaging+KV+queue até ~500k msg/s). Some Kafka/Celery/
   Temporal **só com sinal concreto** — NUNCA "pra não migrar depois".
 

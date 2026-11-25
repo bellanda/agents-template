@@ -152,7 +152,8 @@ standalone e são linkados no roteamento (fim do arquivo).
   `references/list-options.tsx` + `references/list-pagination.tsx` +
   `references/use-collection-list.ts` + `references/use-infinite-list.ts` +
   `references/use-paged-list.ts` + `references/use-recently-opened.ts` + `references/list-page.ts` +
-  `references/bulk-actions-menu.tsx` + `references/use-list-selection.ts` (canônicos).*
+  `references/bulk-actions-menu.tsx` + `references/use-list-selection.ts` +
+  `references/use-select-all-matching.ts` (canônicos).*
 - [ ] **8g. Abas que não cabem — cheio → compacto → `Select`, nunca 2ª linha.** `Tabs` é
   `@container/tabs`; `TabsList` (`min-h-8`, `flex-nowrap`, triggers `flex-none`) com 3+ triggers
   escolhe a forma pela LARGURA da `Tabs` e pelo nº de abas (mapa estático por faixa): cheio →
@@ -341,7 +342,8 @@ grande: `bun run qa:visual` limpo e os screenshots de 390/820/1440 olhados (item
   no topo, "Abertos recentemente", busca/filtro/ordenação na URL, prefixo de query key que mantém a
   invalidação, scroll sem `IntersectionObserver`; mata `<Table>` sem card no mobile e `limit: 500`). Filtro de
   status com contagem por opção (`…/status-counts`) e ações em lote no menu `Ações` do toolbar
-  (`references/bulk-actions-menu.tsx` + `references/use-list-selection.ts`).
+  (`references/bulk-actions-menu.tsx` + `references/use-list-selection.ts`; "Selecionar todos os N
+  da lista" = `references/use-select-all-matching.ts`).
 - `references/agent-instructions.md` — config do agente de IA do tenant (Markdown único montado no
   ChatGPT por botão com pré-prompt do domínio, colado e mostrado renderizado + prévia; o que a
   plataforma injeta em runtime fica FORA do texto; versões com restaurar; tools como colunas de

@@ -120,6 +120,16 @@ vez de micro-campanhas à mão: menos risco de bloqueio e respostas espaçadas p
 - Ligada, a campanha ignora as duas regras dinâmicas na criação, na prévia e no tick: template
   recebido há menos de 7 dias e janela aberta.
 - **Opt-out e as travas de `_blocking_reason` continuam bloqueando sempre.**
+- **Mesma mensagem em 72 h nunca sai** (decisão do usuário 2026-11-25, kailos; migration
+  `20261125190000_campaign_same_message_lock`): se o texto renderizado do template é IGUAL a um template
+  que o contato recebeu nas últimas 72 h (`whatsapp_messages.text_body`, outbound, status ≠ `failed`),
+  o destinatário vira `skipped` com `same_message_recent`, com ou sem "Enviar para todos".
+  - Onde: `classify_recipients` (criação/prévia mostra o motivo) e `tick._prepare_send` logo antes do
+    envio (é a checagem que vale: duas campanhas iguais criadas juntas só a pegam no envio).
+  - Texto comparado = `evaluated_text_body(ev)`, o MESMO que o envio grava; carro diferente = texto
+    diferente = envia. Constante `SAME_MESSAGE_LOCK_HOURS` no repo de destinatários.
+  - Na tela o motivo cai em "Outros motivos" (fora de `RECENT_SKIP_REASONS`), porque o "Enviar
+    para todos" não o libera.
 - O template automático por lead não muda.
 
 **Placa por linha da planilha** (decisão do usuário 2026-10-15; REGRA DE NEGÓCIO do kailos — só o mecanismo de *template de reserva por destinatário* é reutilizável em outro app):

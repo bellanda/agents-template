@@ -213,7 +213,7 @@ for msg in msgs:
 - `js.add_stream(name, subjects)` — creates the persistent stream. Subjects use the same wildcards as core NATS.
 - `js.publish()` returns an ack from the server confirming persistence. Unlike core `nc.publish()`, this is not fire-and-forget.
 - `durable="name"` — the consumer position survives disconnects. Without it, the consumer is ephemeral.
-- `sub.fetch(batch=N, timeout=T)` — pulls up to N messages, waits up to T seconds. Use `batch` for throughput, `timeout` to avoid blocking forever.
+- `sub.fetch(batch=N, timeout=T)` — pulls up to N messages, waits up to T seconds. In the fleet, consumers never call it directly: `fetch_until_stop` pulls ONE message per request, because a long-poll pull with `batch > 1` can hold a lone message for the whole `T` (gotcha below).
 - `msg.ack()` — tells JetStream this message was processed. Without ack, it will be redelivered after `ack_wait` (default 30s).
 - In production, set `num_replicas=3` on the stream for HA across a NATS cluster.
 
@@ -222,9 +222,11 @@ for msg in msgs:
 `services/messaging/consumer_support.py` (template, kailos, akmeo, emporion, promoservice; nexarena
 has it in `core/consumer_support.py`):
 
-- `msgs = await fetch_until_stop(sub, stop_event, batch=N, timeout=FETCH_TIMEOUT_SECONDS)` replaces a
+- `msgs = await fetch_until_stop(sub, stop_event, timeout=FETCH_TIMEOUT_SECONDS)` replaces a
   bare `sub.fetch(...)` with a short fixed timeout: returns `[]` the moment `stop_event` is set, so
-  shutdown does not wait out the fetch. `tests/scripts/test_runtime_infra_config.py` fails a
+  shutdown does not wait out the fetch. It has NO `batch`: one message per pull request (since
+  2026-11-25, gotcha below); a consumer with N parallel handlers takes a slot, fetches one, spawns.
+  A consumer that needs a cap across workers uses `max_ack_pending` on the durable. `tests/scripts/test_runtime_infra_config.py` fails a
   consumer outside this module that calls `sub.fetch(` or defines a short `FETCH_TIMEOUT_SECONDS`.
 - `await nak_unsettled_inflight()` in `stop_consumers`, AFTER cancelling and awaiting the handler
   tasks and BEFORE closing the connection: hands back fetched-but-unsettled messages so the next
@@ -237,6 +239,26 @@ has it in `core/consumer_support.py`):
 - A payment-gateway webhook that is dropped after `max_deliver` is NOT resent by Mercado Pago:
   every app that takes payments needs a sweep over open payments that already have a gateway id
   (`get_payment` + apply), and the expiry path asks the gateway when its cancel fails.
+
+### Gotcha: a long-poll batch pull holds a lone message for the whole timeout (prod 2026-11-25)
+
+Emporion, NV Grill test chat: inbound WhatsApp texts waited **14-19 s** between the Meta webhook
+(nginx 200 in ~1 s) and the webhook consumer; the AI itself answered in 2 s. `consumer_info` showed
+5-6 waiting pulls for 3 Granian workers. Cause, in nats-py 2.16 `_fetch_n` (`batch > 1`):
+
+1. the previous pull times out on the client a few ms BEFORE the server expires it, so its `408`
+   lands in the inbox while the NEXT fetch waits on its no-wait probe;
+2. `_fetch_n` takes that stale `408` as the probe's answer and opens a second, lingering pull (the
+   probe itself stays alive on the server too: hence the extra waiting pulls);
+3. when a message lands on the lingering pull, `_fetch_n` keeps waiting to fill the batch until the
+   deadline: with `IDLE_FETCH_TIMEOUT_SECONDS = 25` the message sits up to 25 s.
+
+`_fetch_one` (`batch == 1`) returns on the first message and treats the stale `408` as a plain
+timeout, so `fetch_until_stop` always pulls one message. The idle cost is unchanged (one pull per
+window); a busy queue costs one round trip per message (sub-ms on the local NATS). Regression test
+(real nats-server, stale 408 produced by a pull the client abandoned): `test_fetch_latency.py` in
+every app with JetStream consumers (fails at ~2.6 s with `batch=10` and a 3 s window). Symptom to
+look for: `num_waiting` above the number of workers x consumers on a durable.
 
 ### Gotcha: catch `TimeoutError`, not `nats.errors.TimeoutError`
 

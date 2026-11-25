@@ -109,9 +109,27 @@ O endereço que a Meta reconhece é o `wa_id`, não o canônico. Responder para 
         ORDER BY contact_id, created_at DESC, id DESC) m
   WHERE m.contact_id = c.id;
   ```
+- **131030 → tenta UMA vez a outra grafia** (emporion prod 2026-11-25, caso inverso ao de 11-07):
+  - Duas testadoras estavam na lista do número de teste COM o 9, e o `wa_id` delas vinha SEM.
+  - Toda resposta da IA tomou 131030, e a conversa ia para um humano. A lista guarda o número como
+    foi digitado no App Dashboard, então nenhum destino fixo serve para todos.
+  - No client da Meta, o único método que faz POST em `/{phone_number_id}/messages` (`_send`) faz o
+    seguinte ao receber `MetaGraphError.code == 131030`:
+    - pega a outra grafia do MESMO celular BR: `phone_lookup_variants(to)`, filtrada para 12/13
+      dígitos e `!= to`;
+    - repete UMA vez com ela;
+    - qualquer outro erro, ou número sem outra grafia (fixo, estrangeiro), sobe intocado.
+  - Número real nunca devolve 131030, então isso só dispara em número de teste. Ninguém precisa
+    cadastrar o testador "do jeito certo" na Meta.
+  - Todo envio passa por aí, inclusive o twin de template (`send_template_payload` delega a `_send`).
 - **Testes de regressão, por app:**
   - Entrada com `wa_id` SEM o 9: o contato fica com `phone` canônico COM o 9 e `whatsapp_wa_id` cru, e a resposta sai com `to` = o `wa_id` cru. Capture o argumento do client.
   - Contato sem `wa_id`: o envio vai ao canônico, e o `wa_id` devolvido pela Meta é gravado.
+  - O POST de baixo nível falso recusa com 131030 a grafia que não está na lista:
+    - `wa_id` sem o 9 → 2 tentativas, a 2ª com o 9;
+    - canônico com o 9 → a 2ª vai sem;
+    - fixo → 1 tentativa e o erro sobe;
+    - erro 190 → 1 tentativa e o erro sobe.
 
 ## Front — exibir, digitar, validar, linkar
 

@@ -15,10 +15,12 @@
 > `references/list-options.tsx`, `references/list-pagination.tsx`,
 > `references/use-collection-list.ts`, `references/use-infinite-list.ts`,
 > `references/use-paged-list.ts`, `references/use-recently-opened.ts`,
-> `references/bulk-actions-menu.tsx`, `references/use-list-selection.ts` (vendorados em
+> `references/bulk-actions-menu.tsx`, `references/use-list-selection.ts`,
+> `references/use-select-all-matching.ts` (vendorados em
 > `ui/data-list.tsx`, `ui/list-toolbar.tsx`, `ui/list-options.tsx`, `ui/list-pagination.tsx`,
 > `hooks/useCollectionList.ts`, `hooks/useInfiniteList.ts`, `hooks/usePagedList.ts`,
-> `hooks/useRecentlyOpened.ts`, `ui/bulk-actions-menu.tsx`, `hooks/useListSelection.ts`).
+> `hooks/useRecentlyOpened.ts`, `ui/bulk-actions-menu.tsx`, `hooks/useListSelection.ts`,
+> `hooks/useSelectAllMatching.ts`).
 > Consumidor canônico: kailos `routes/_authenticated/organizations/$id/vehicles/index.tsx`.
 > Contrato de backend: gate `database` → `references/list-pagination.md`.
 
@@ -319,6 +321,7 @@ linha (2026-10-30). Não passe `variant="stack"` só para ter checkbox: tabela n
 [ busca ][ Todo o estoque · 169 ][ ordenação ]         [ Ações 3 ▾ ][ Importar ][ Novo ]
                                                         │ 3 selecionados
                                                         │ Selecionar os 24 desta página
+                                                        │ Selecionar todos os 169 da lista
                                                         │ Limpar seleção
                                                         │ ─────────────
                                                         │ Publicar nos portais  2 em estoque
@@ -341,10 +344,22 @@ linha (2026-10-30). Não passe `variant="stack"` só para ter checkbox: tabela n
 - **Seleção parcial se VÊ** (2026-11-25, Bolsão: 200 de 209 marcados parecia "tudo marcado"): o
   `ui/checkbox.tsx` desenha traço no `indeterminate` e ✓ só no `checked` — o Radix mostra o
   `Indicator` nos dois estados, então um ícone fixo mente. Corrigido nos 6 apps.
-- **Ação com teto** (ex.: `MAX_BULK_IDS` = 200 do CRM): passe o teto ao hook
-  (`useListSelection(items, getId, MAX)`) e ao `BulkActionsMenu` (`maxSelected`). "Selecionar a
-  página" marca os PRIMEIROS N na ordem da lista e o menu diz "200 de 209 selecionados: máximo por
-  vez" — nunca marcar tudo e travar a ação. O cabeçalho do `DataList` vai pelo hook
+- **"Selecionar todos os N da lista"** (2026-11-25, Bolsão: "Parou de responder" tinha 210 e só
+  dava para marcar os 20 carregados): item à parte, abaixo do da página, quando o filtro tem mais
+  que o que está na tela. `useSelectAllMatching(endpoint, params, { max, onSelect:
+  selection.replaceAll })` (`references/use-select-all-matching.ts`) relê o MESMO list endpoint com
+  os MESMOS params da tela (`useCollectionList`), em páginas de 200, até o teto, e troca a seleção
+  pelo conjunto; a tela passa `matchingCount={list.total}`, `onSelectAllMatching` e
+  `isSelectingAll` ao menu (spinner no botão), e o mesmo item entra no ⋮ do celular via
+  `selectAllMatchingMenuAction`. Acima do teto o item diz "os primeiros 2.000 de 3.500" e um aviso
+  pede para aplicar e selecionar de novo. Filtro trocado no meio da busca = resposta descartada.
+- **Ação com teto**: passe o teto ao hook (`useListSelection(items, getId, MAX)`) e ao
+  `BulkActionsMenu` (`maxSelected`). "Selecionar a página" marca os PRIMEIROS N na ordem da lista e o
+  menu diz "200 de 209 selecionados: máximo por vez" — nunca marcar tudo e travar a ação. O teto é da
+  SELEÇÃO, não do request: se o backend aceita N por chamada (CRM `BULK_MAX_IDS` = 200), o service
+  do front manda em blocos sequenciais e soma os resultados (kailos `bulkUpdateAttendances`, teto da
+  seleção `MAX_SELECTED_ATTENDANCES` = 2.000); bloco que falha para os seguintes e a tela relê no
+  `onSettled`, porque os anteriores já gravaram. O cabeçalho do `DataList` vai pelo hook
   (`selection.onTogglePage = selection.togglePage`): id a id ele não sabe do teto e o clique virava
   no-op.
 - **`selectedItems` é a cópia FRESCA** do item ainda visível (não a do clique): ação otimista com
