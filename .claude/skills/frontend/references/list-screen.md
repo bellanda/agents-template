@@ -338,6 +338,17 @@ linha (2026-10-30). Não passe `variant="stack"` só para ter checkbox: tabela n
   o menu ainda ofereceria ação sobre item que o filtro já tirou da tela. Trocar de página não limpa.
 - Ação nova = um `DropdownMenuItem` a mais como `children`. Sem permissão para nenhuma ação em lote →
   sem menu e sem checkbox.
+- **Seleção parcial se VÊ** (2026-11-25, Bolsão: 200 de 209 marcados parecia "tudo marcado"): o
+  `ui/checkbox.tsx` desenha traço no `indeterminate` e ✓ só no `checked` — o Radix mostra o
+  `Indicator` nos dois estados, então um ícone fixo mente. Corrigido nos 6 apps.
+- **Ação com teto** (ex.: `MAX_BULK_IDS` = 200 do CRM): passe o teto ao hook
+  (`useListSelection(items, getId, MAX)`) e ao `BulkActionsMenu` (`maxSelected`). "Selecionar a
+  página" marca os PRIMEIROS N na ordem da lista e o menu diz "200 de 209 selecionados: máximo por
+  vez" — nunca marcar tudo e travar a ação. O cabeçalho do `DataList` vai pelo hook
+  (`selection.onTogglePage = selection.togglePage`): id a id ele não sabe do teto e o clique virava
+  no-op.
+- **`selectedItems` é a cópia FRESCA** do item ainda visível (não a do clique): ação otimista com
+  `version` voltava `stale_version` depois de refetch/SSE.
 
 ## Gatilho de carga do modo rolagem — `useInfiniteScrollSentinel` (SEM IntersectionObserver)
 

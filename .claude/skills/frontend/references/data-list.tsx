@@ -67,6 +67,13 @@ export interface DataListSelection<T = unknown> {
   onToggle: (id: string) => void;
   /** Nome acessível do checkbox da linha/card: "Selecionar {label}" (sem ele, um nome genérico). */
   label?: (item: T) => string;
+  /**
+   * Checkbox do cabeçalho delegado à tela (`useListSelection().togglePage`). Obrigatório quando a
+   * seleção tem teto (`maxSelected`): a troca id a id do cabeçalho não sabe do teto e, com 200 de
+   * 209 marcados, o clique virava no-op (user report 2026-11-25, Bolsão). Sem ele, o cabeçalho
+   * alterna id a id via `onToggle`.
+   */
+  onTogglePage?: () => void;
 }
 
 export interface DataListProps<T> {
@@ -307,7 +314,7 @@ function PageSelectionBox<T>({
     >
       <Checkbox
         checked={partial ? "indeterminate" : allSelected}
-        onCheckedChange={togglePage}
+        onCheckedChange={selection.onTogglePage ?? togglePage}
         className="data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary/40"
       />
     </label>
