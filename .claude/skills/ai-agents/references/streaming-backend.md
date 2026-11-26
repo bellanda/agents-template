@@ -48,8 +48,8 @@ instruções), metadata do `usage_recorder` e `chat_history`. Rotas de gestão u
 
 ### WhatsApp — turno descartável (kailos 2026-10-14, decisão do usuário)
 
-Debounce de entrada (5 s de silêncio, estado `last_id`/`last_at` no Valkey, trigger antigo =
-superseded) junta a rajada ANTES de o agente começar. Mensagem que chega DURANTE a geração tem regra
+Debounce de entrada (texto 0 s desde 2026-10-20, mídia 3 s para juntar álbum; estado
+`last_id`/`last_at` no Valkey, trigger antigo = superseded) junta a rajada ANTES de o agente começar. Mensagem que chega DURANTE a geração tem regra
 própria — **interrompe, descarta e responde ao conjunto** (1 + 2 + …), nunca responde à 1 por cima da 2:
 
 - **Watcher** (`agent_turn_runner.run_discardable_agent_turn`): task group com o `ainvoke` + um loop
@@ -66,7 +66,8 @@ própria — **interrompe, descarta e responde ao conjunto** (1 + 2 + …), nunc
 - **Fila por conversa, nunca entre conversas** (usuário 2026-10-14): o consumer do agente NÃO
   processa o lote em sequência (`for msg: await handle`) — isso fazia uma conversa esperar atrás de
   outras do mesmo lote. Cada trigger vira uma task (`anyio.Semaphore(MAX_CONCURRENT_TURNS_PER_WORKER)`,
-  8; o `fetch` só pede o que cabe nas vagas livres, o resto fica no stream para outro worker) com
+  8; uma vaga livre = um `fetch_until_stop` de UMA mensagem, o resto fica no stream para outro
+  worker; lote > 1 segurava mensagem sozinha até 25 s, ver `infra` → `nats-messaging.md`) com
   heartbeat `msg.in_progress()` a cada 20 s (espera + geração pode passar do `ack_wait` e o JetStream
   reentregaria o mesmo trigger). A MESMA conversa é serializada entre workers por trava no Valkey
   (`SET NX EX 180` com token, solta por Lua CAS; espera até 30 s, depois NAK). Erro do handler sai do
@@ -113,6 +114,36 @@ Tudo abaixo é texto montado SEM LLM, no dispatcher/serviço (não no prompt do 
   rodízio; o relógio começa no EVENTO de handoff (a despedida da IA outbound escondia cliente
   quieto). Só sem resposta humana depois; janela de 48 h no evento para o 1º deploy não girar o
   histórico antigo inteiro. Cron e `sla_deadline` (contador do header) mudam juntos.
+
+### WhatsApp — turno concorrente, recusa de transferência e redes de segurança (kailos → frota 2026-11-26)
+
+Vale para todo app com atendente de IA no WhatsApp (kailos, emporion, nexarena).
+
+- **Turno concorrente cita o que já saiu** (kailos 2026-11-25): quando o cliente escreve enquanto o
+  turno anterior já enviava (fotos/documento commitados, turno mantido), a nota do turno
+  (`agent_turn_context`, `CONCURRENT_REPLY_NOTE`) cita até `CONCURRENT_SENT_LINES` = 3 falas da IA
+  (≤ 200 chars cada, «…») e termina com "Se o que você já enviou responde a ele, responda apenas
+  SEM_RESPOSTA" (`automated_message_guard.AGENT_SILENCE_TOKEN`, nada é enviado). Sem ver o TEXTO, o
+  modelo refazia a mesma pergunta em 2 s.
+- **Corte de pergunta repetida em código é só do Kailos** (`reply_repeat_guard.trim_repeated_questions`,
+  janela 120 s): em fluxo de coleta em etapas (pedido da Emporion "poucas mensagens", Nexarena) a IA
+  relista DE PROPÓSITO o que ainda falta, e o guard cortaria essas perguntas. Não propague.
+- **Recusa de transferência avisa que o rascunho não chegou** (`handoff_announcement_guard.UNSEEN_DRAFT_NOTE`,
+  kailos 2026-11-20): todo texto de recusa da tool de handoff termina com a nota de que o cliente NÃO viu o
+  texto escrito junto da chamada. Sem ela o turno seguinte "confessava" uma frase que o cliente nunca
+  recebeu ("desculpa, eu disse que já tinha passado...").
+- **Trigger perdido** (`agent_trigger_reconciler`, kailos 2026-11-10): a cada 60 s UM worker (trava
+  Valkey) acha conversa em atendimento da IA cuja inbound mais nova passou de `last_agent_trigger_at`
+  há > 180 s (texto) / 600 s (mídia), olhando só 2 h para trás, e republica UM trigger NORMAL (o
+  dispatcher decide; não existe segundo caminho de resposta). Cooldown `SET NX EX 240` por (conversa,
+  mensagem); depois de 2 republicações sem resposta → humano. No consumer do agente, qualquer falha
+  na ÚLTIMA entrega do JetStream (`give_up_if_last_delivery`) também passa a humano: depois do NAK
+  final a mensagem some e o cliente ficaria sem ninguém.
+- **Webhook que esgotou as entregas vira dead letter** (kailos 2026-11-13): o `on_exhausted` do
+  consumer de webhook grava o payload cru da Meta em `whatsapp_webhook_dead_letters` (sem
+  `organization_id`: a org só se conhece depois de resolver o payload). Reprocessar =
+  `handle_one(payload.encode())` + `reprocessed_at`. A limpeza de linhas antigas fica no cron de
+  retenção do app.
 
 ## Mensagem do usuário (multimodal)
 
