@@ -103,15 +103,18 @@ export function claimPreloadReload(
 }
 
 /**
- * Handler de `vite:preloadError`: o chunk velho já sumiu, então não há o que "tentar de novo".
- * `preventDefault` impede o Vite de relançar o erro; recarrega uma vez por janela de cooldown.
+ * Handler de `vite:preloadError`: o chunk velho já sumiu, então só recarrega uma vez por janela
+ * de cooldown. NÃO chama `preventDefault`: no Vite, engolir o evento faz `import()` resolver
+ * `undefined` e o `lazyRouteComponent` do TanStack estoura com "Cannot read properties of
+ * undefined (reading 'component')" (prod 2026-11-25..26, bots/abas velhas em /auth/login e
+ * rotas de evento). Deixando o erro seguir, a rota mostra o fallback de bundle antigo
+ * (`isChunkLoadError`) em vez de um erro de render sem sentido.
  */
 export function createPreloadErrorHandler(
   reload: () => void,
   now: () => number = Date.now
-): (event: Pick<Event, "preventDefault">) => void {
-  return (event) => {
-    event.preventDefault();
+): () => void {
+  return () => {
     if (claimPreloadReload(now())) reload();
   };
 }

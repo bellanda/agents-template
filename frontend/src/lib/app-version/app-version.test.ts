@@ -79,14 +79,21 @@ describe("anti-loop", () => {
 });
 
 describe("preload error handling", () => {
-  it("prevents default and reloads once per cooldown (real sessionStorage)", () => {
+  it("reloads once per cooldown and never swallows the preload error", () => {
+    // Regression 2026-11-27 (nexarena prod): preventDefault made Vite's import() resolve
+    // undefined and TanStack's lazy route crashed with "reading 'component'". The error must
+    // reach the route's chunk-error fallback, so the real listener never cancels the event.
     sessionStorage.clear();
     const reload = vi.fn();
-    const preventDefault = vi.fn();
     const handler = createPreloadErrorHandler(reload, () => 5_000_000);
-    handler({ preventDefault });
-    handler({ preventDefault });
-    expect(preventDefault).toHaveBeenCalledTimes(2);
+    const first = new Event("vite:preloadError", { cancelable: true });
+    const second = new Event("vite:preloadError", { cancelable: true });
+    window.addEventListener("vite:preloadError", handler);
+    window.dispatchEvent(first);
+    window.dispatchEvent(second);
+    window.removeEventListener("vite:preloadError", handler);
+    expect(first.defaultPrevented).toBe(false);
+    expect(second.defaultPrevented).toBe(false);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
