@@ -148,7 +148,9 @@ nomes/endpoints.
 - **Sino** `components/notifications/NotificationBell.tsx` no header do `SidebarLayout`: **Popover,
   nunca Sheet nem Dialog**; só a 1ª página (8) no popover (`useInfiniteList` com `POPOVER_PAGE_SIZE`),
   badge "99+", "marcar tudo como lido"; página cheia `routes/_authenticated/notificacoes.tsx` com o
-  scroll infinito. `NotificationRow` é a linha única dos dois. Hooks em `hooks/useNotifications.ts`
+  scroll infinito; as ações da página ("Marcar todas como lidas" / "Limpar todas") ficam num
+  `<ActionRow>` (`ui/action-row.tsx`), nunca `flex flex-wrap justify-end gap-2`: no celular o par
+  saía com duas larguras (auditoria da frota 2026-11-30, gate `frontend` item 10b). `NotificationRow` é a linha única dos dois. Hooks em `hooks/useNotifications.ts`
   (`useUnreadCount`, `useMarkNotificationRead`, `useMarkAllNotificationsRead`).
 - **Push** só com o app instalável: `hooks/usePushSubscription.ts` devolve um de **5 estados**
   (`unsupported | needs-install | denied | subscribed | default`, cada um por uma restrição real do
@@ -166,8 +168,9 @@ nomes/endpoints.
 - Backend (VAPID, tabela de inscrições, entrega) → gate `integrations`/`infra`.
 
 **4. O que a casca NÃO tem mais.** `ui/breadcrumb.tsx` (apagado nos 4 apps que o tinham sem uso),
-`auth/Can.tsx`, `ui/bulk-action-bar.tsx` (akmeo; substituído por `BulkActionsMenu` no toolbar —
-`frontend/references/list-screen.md`) e `documents/DocumentPreviewDialog.tsx` do nexarena. Achou
+`auth/Can.tsx`, `ui/bulk-action-bar.tsx` (akmeo) e `ui/bulk-actions-menu.tsx` (o menu "Ações" do toolbar; os dois
+substituídos pela `SelectionBar` em 2026-12-01 — `frontend/references/list-screen.md` § "Seleção em
+lote"; a casca só renderiza `<SelectionBarHost />` como último filho do `SidebarInset`) e `documents/DocumentPreviewDialog.tsx` do nexarena. Achou
 referência a eles num app → é resíduo, delete (imports mortos incluídos).
 
 ### Setup (projeto novo)

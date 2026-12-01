@@ -1,27 +1,15 @@
 /**
  * Merges the per-test JSON parts into `test-results/visual/report.json` + `report.md`.
- * Run by `bun run qa:visual` after Playwright (pass or fail). No dependencies.
+ * Run by `bun run qa:visual` after Playwright (pass or fail).
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import type { Finding } from "./checks";
+import { readRunParts, VISUAL_OUT_DIR } from "./warnings-baseline";
 
-const DIR = "test-results/visual";
-const PARTS = `${DIR}/_parts`;
+const DIR = VISUAL_OUT_DIR;
 
-interface Finding {
-  routeId: string;
-  viewport: string;
-  severity: "hard" | "warn";
-  kind: string;
-  selector: string;
-  detail: string;
-}
-
-const findings: Finding[] = existsSync(PARTS)
-  ? readdirSync(PARTS)
-      .filter((file) => file.endsWith(".json"))
-      .sort()
-      .flatMap((file) => JSON.parse(readFileSync(`${PARTS}/${file}`, "utf8")) as Finding[])
-  : [];
+const runParts = readRunParts();
+const findings: Finding[] = runParts.flatMap((part) => part.findings);
 
 // First run with zero executed tests: the folder does not exist yet.
 mkdirSync(DIR, { recursive: true });
@@ -52,10 +40,20 @@ for (const [title, list] of [
       group.length > 1
         ? `${group.length} routes (${group.map((f) => f.routeId).join(", ")})`
         : `\`${first.routeId}\``;
+    // A finding below the captured area has its own PNG (`shootFindingsBelowCapture`).
+    const shots = group.flatMap((f) => (f.shot ? [`\`${DIR}/${f.routeId}/${f.shot}\``] : []));
+    const seeShot = shots.length > 0 ? ` - outside the route PNG, see ${shots[0]}` : "";
     lines.push(
-      `- ${where} / ${first.viewport} / **${first.kind}** \`${first.selector}\` - ${first.detail}`
+      `- ${where} / ${first.viewport} / **${first.kind}** \`${first.selector}\` - ${first.detail}${seeShot}`
     );
   }
+}
+// Pages taller than the capped `<viewport>.png`: the rest is in these slices, to be LOOKED at.
+const longPages = runParts.filter((part) => (part.pageParts ?? []).length > 0);
+if (longPages.length > 0) lines.push("", "## Long pages (look at every part)", "");
+for (const part of longPages) {
+  const shots = (part.pageParts ?? []).map((name) => `\`${name}\``).join(", ");
+  lines.push(`- \`${DIR}/${part.routeId}/\` / ${part.states[0]}: ${shots}`);
 }
 writeFileSync(`${DIR}/report.md`, lines.join("\n") + "\n");
 console.log(`visual QA: ${hard.length} hard, ${warn.length} warnings -> ${DIR}/report.md`);

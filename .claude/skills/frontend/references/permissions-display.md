@@ -118,6 +118,14 @@ tanto por `PermissionGroupList` quanto pelas colunas — nunca reimplementado no
 Cada linha da coluna: badge do verbo (ícone + cor) + `pt` + a chave crua em `<code>`; header do
 grupo com `group_pt` + count; chevron de direção no hover. Grupo que ficou sem item some.
 
+**Coluna do badge de largura única** (auditoria da frota 2026-11-30, P8): a coluna inteira é UMA
+grade `grid-cols-[auto_minmax(0,1fr)_auto]`; cada grupo e cada linha é `col-span-full grid
+grid-cols-subgrid`. O badge do verbo ocupa a trilha `auto` compartilhada (largura do verbo mais longo
+à vista, `whitespace-nowrap justify-self-start`), então o título de toda permissão começa no mesmo x.
+Antes cada linha era um `flex` próprio e "Ver" / "Registrar venda" empurravam os títulos para
+posições diferentes. PROIBIDO linha de permissão em `flex` com badge de largura de conteúdo; não fixe
+`w-*`/`min-w-*` no badge (o vocabulário de verbos muda por app).
+
 ## Busca
 
 Uma barra de busca **por aba** (Funções, Permissões, Efetivas), filtrando as **duas** colunas ao
@@ -215,14 +223,35 @@ Membros; criar/editar/excluir = `can("role:manage")` checado DENTRO da seção.
 - **Testes:** helpers (base/draft/409), cópia a partir de base com `based_on`, busca do picker,
   409 com lista, sem `role:manage` sem botões, personalizadas nas listas de membro e convite.
 
+## Informação da função no detalhe do membro = painel inline (padrões de tela 2026-12-01)
+
+O hub de configurações (nível 1) abre o `MemberDetailDialog` (nível 2); a informação de uma função
+aberta dali seria um 3º dialog (`overlays.md` §Don'ts). Incidente: kailos e emporion abriam
+`RoleInfoDialog` como 3º modal, o akmeo punha o painel ACIMA das colunas e espremia a grade a
+390px; três variantes na frota.
+
+- Clicar no (i) de uma função **substitui** a área do picker de função (busca + colunas) pelo
+  `RoleInfoPanel` no mesmo corpo do dialog, com o botão "Voltar para as funções". Nunca acima,
+  ao lado ou por cima das colunas.
+- O rascunho de função do membro mora no `MemberDetailDialog` e sobrevive à ida e volta.
+- **Foco:** ao abrir, o título do painel (`tabIndex={-1}`) recebe o foco; "Voltar" devolve o foco
+  ao (i) daquela mesma função.
+- **`RoleInfoPanel`** (`components/members/RoleInfoPanel.tsx`) é o dono do conteúdo: nome,
+  descrição e permissões agrupadas por domínio com badges por verbo (`PermissionGroupList`).
+  `RoleInfoDialog` é só uma casca fina sobre ele, para quem chama de FORA de um dialog de nível 2
+  ("Funções padrão" da tela Funções).
+
 ## Don'ts
 
+- **NUNCA** `RoleInfoDialog` de dentro do `MemberDetailDialog` (nem de outro dialog de nível 2) —
+  é `RoleInfoPanel` inline no lugar do picker.
 - **NUNCA** nuvem plana de badges para listas de permissões — sempre agrupado por domínio.
 - **NUNCA** cor/ícone ad-hoc por permissão — a cor é do VERBO, pela tabela canônica.
 - **NUNCA** label/grupo hardcoded no frontend — `pt`/`group_pt`/`order` vêm do catálogo Pydantic.
 - **NUNCA** `max-w` por aba em Dialog de tabs — tamanho único fixo.
 - **NUNCA** endpoint `/permissions` retornando dict cru — `response_model` tipado.
 - **NUNCA** armazenar o verbo — deriva do último segmento da chave.
+- **NUNCA** linha do picker em `flex` com o badge do verbo ditando onde o título começa — grade + subgrid.
 - **NUNCA** picker de concessão chapado (sem grupo/cor) ao lado de um display agrupado — os dois lados usam `groupPermissions`.
 - **NUNCA** lista de permissões/funções sem busca — a partir de ~20 itens o dual-list vira rolagem cega.
 - **NUNCA** busca por `includes` cru — normalize acento/caixa e case também a chave e o label do verbo, não só o `pt`.

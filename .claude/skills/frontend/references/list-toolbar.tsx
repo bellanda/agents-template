@@ -1,4 +1,3 @@
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { Input } from "@/components/ui/input";
@@ -14,9 +13,24 @@ import {
   ToolbarOverflowMenu,
   type ToolbarMenuAction,
 } from "@/components/ui/list-options";
+import {
+  AdvancedFiltersPopover,
+  AdvancedFiltersSection,
+  FiltersButton,
+  StackedFilters,
+  ToolbarFilter,
+} from "@/components/ui/toolbar-filters";
 import { cn } from "@/lib/utils";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { LuListFilter, LuSearch, LuX } from "react-icons/lu";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+import { LuSearch, LuX } from "react-icons/lu";
 
 /** Espelha `MIN_SEARCH_LENGTH` do backend — abaixo disso não há busca nenhuma. */
 export const MIN_SEARCH_LENGTH = 3;
@@ -123,7 +137,7 @@ export function SearchInput({
   }, [draft, minLength, delay, onCommit]);
 
   return (
-    <div className={cn("relative w-full sm:max-w-sm", className)}>
+    <div className={cn("relative w-full @3xl/main:max-w-sm", className)}>
       <LuSearch className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
       <Input
         className="pl-9"
@@ -153,36 +167,41 @@ function SortSelect({
   order,
   options,
   onChange,
-  className,
 }: {
   sort: string | undefined;
   order: SortOrder | undefined;
-  options: SortOption[];
+  options: readonly SortOption[];
   onChange: (sort: string, order: SortOrder) => void;
-  className?: string;
 }) {
   const current = options.find((o) => o.sort === sort && o.order === order) ?? options[0];
   return (
-    <Select
-      value={current?.value}
-      onValueChange={(next) => {
-        const option = options.find((o) => o.value === next);
-        if (option) onChange(option.sort, option.order);
-      }}
-    >
-      <SelectTrigger className={cn("w-full sm:w-56", className)} aria-label="Ordenar por">
-        <SelectValue placeholder="Ordenar por" />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <ToolbarFilter label="Ordenar por">
+      <Select
+        value={current?.value}
+        onValueChange={(next) => {
+          const option = options.find((o) => o.value === next);
+          if (option) onChange(option.sort, option.order);
+        }}
+      >
+        <SelectTrigger className="w-full sm:w-56" aria-label="Ordenar por">
+          <SelectValue placeholder="Ordenar por" />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </ToolbarFilter>
   );
 }
+
+/** Where the collapsed filters are showing: the "Filtros" FormDialog, or a section in place. */
+type FiltersSurface = "closed" | "dialog" | "section";
+/** A toolbar under one of these is already inside a dialog (shadcn `data-slot`s + ARIA role). */
+const HOST_DIALOG_SELECTOR = "[role=dialog], [data-slot=dialog-content], [data-slot=form-dialog]";
 
 export interface ListToolbarProps {
   search?: string;
@@ -196,12 +215,23 @@ export interface ListToolbarProps {
 
   sort?: string;
   order?: SortOrder;
-  sortOptions?: SortOption[];
+  sortOptions?: readonly SortOption[];
   onSortChange?: (sort: string, order: SortOrder) => void;
 
-  /** Selects/toggles de filtro da entidade. No mobile vão pro dialog "Filtros". */
+  /**
+   * Filtros da entidade, cada um dentro de `ToolbarFilter` (ou `ToolbarToggleFilter` se booleano).
+   * No recolhido vão pro dialog "Filtros", empilhados com rótulo em cima.
+   */
   filters?: ReactNode;
-  /** Quantos filtros estão ativos — alimenta o badge do botão no mobile. */
+  /**
+   * Filtros secundários (marca, faixa de ano/preço, vendedor…), também em `ToolbarFilter`. Linha
+   * inline: botão "Mais filtros" que abre um Popover. Recolhido: seção recolhível DENTRO do mesmo
+   * dialog de filtros. PROIBIDO abrir um dialog próprio para eles (dialog sobre dialog, 2026-11-30).
+   */
+  advancedFilters?: ReactNode;
+  /** Quantos dos `advancedFilters` estão ativos — badge do "Mais filtros". */
+  advancedFilterCount?: number;
+  /** Quantos filtros estão ativos NO TOTAL (com os avançados) — badge do botão "Filtros". */
   activeFilterCount?: number;
   onClearFilters?: () => void;
 
@@ -246,6 +276,8 @@ export function ListToolbar({
   sortOptions,
   onSortChange,
   filters,
+  advancedFilters,
+  advancedFilterCount = 0,
   activeFilterCount = 0,
   onClearFilters,
   actions,
@@ -253,14 +285,51 @@ export function ListToolbar({
   menu,
   className,
 }: ListToolbarProps) {
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersSurface, setFiltersSurface] = useState<FiltersSurface>("closed");
+  const filtersSectionId = useId();
   const hasSearch = Boolean(onSearchChange);
   const hasSort = Boolean(sortOptions?.length && onSortChange);
-  const hasCollapsible = Boolean(filters) || hasSort;
+  const hasAdvanced = Boolean(advancedFilters);
+  const hasCollapsible = Boolean(filters) || hasAdvanced || hasSort;
 
-  const closeFilters = useCallback(() => setFiltersOpen(false), []);
+  // A screen with no sort must not promise one in the title (fleet audit 2026-11-30).
+  const filtersTitle = hasSort ? "Filtros e ordenação" : "Filtros";
+  // Search + ⋮ and nothing else: the ⋮ stays on the search row at every width. In the stacked
+  // layout it dropped alone onto a 2nd row (akmeo agents-list at 820px, audit 2026-11-30).
+  const isMenuOnlyRow = hasSearch && !hasCollapsible && !actions && !mobileActions && Boolean(menu);
+
+  const closeFilters = useCallback(() => setFiltersSurface("closed"), []);
+  // Decided at click time from the DOM, not with a prop or an effect: a toolbar that lives inside
+  // a dialog (list of recipients inside a campaign dialog) must not open a 2nd dialog for its
+  // filters, at any width (audit 2026-11-30, emporion CampaignSendsDialog). There the same
+  // stacked fields unfold as a section under the toolbar; everywhere else it is the FormDialog.
+  const toggleFilters = useCallback((event: MouseEvent<HTMLElement>) => {
+    const isInsideDialog = Boolean(event.currentTarget.closest(HOST_DIALOG_SELECTOR));
+    setFiltersSurface((current) =>
+      current !== "closed" ? "closed" : isInsideDialog ? "section" : "dialog"
+    );
+  }, []);
+  // One node for both collapsed surfaces: only one of them is mounted at a time.
+  const stackedFilters = (
+    <StackedFilters>
+      {filters}
+      {hasSort && (
+        <SortSelect sort={sort} order={order} options={sortOptions!} onChange={onSortChange!} />
+      )}
+      {/* Last: what follows the section header reads as belonging to it. */}
+      {hasAdvanced && (
+        <AdvancedFiltersSection count={advancedFilterCount}>
+          {advancedFilters}
+        </AdvancedFiltersSection>
+      )}
+    </StackedFilters>
+  );
   const secondaryActions = mobileActions?.secondary ?? [];
   const mobilePrimary = mobileActions?.primary;
+  // Collapsed row with no CTA next to it (Bolsão, 2026-11-30): an icon-only "Filtros" left the row
+  // as two small squares and empty space. Without a primary action the button takes the free width
+  // and names itself.
+  const isFiltersButtonWide = mobileActions ? !mobilePrimary : !actions;
 
   return (
     // Inline vs. collapsed ("Filtros" dialog) follows the USABLE width (`@container/main`, set by the
@@ -274,7 +343,16 @@ export function ListToolbar({
     // anterior jogava filtros/ordenação numa 2ª linha com a ordenação em `ml-auto` — sem busca,
     // a tela virava duas ilhas empilhadas à direita ("Mais recentes" embaixo dos botões) com a
     // esquerda vazia.
-    <div className={cn("flex flex-col gap-3 @3xl/main:flex-row @3xl/main:items-start", className)}>
+    <div
+      data-slot="list-toolbar"
+      className={cn(
+        "flex gap-3",
+        isMenuOnlyRow
+          ? "flex-row items-center"
+          : "flex-col @3xl/main:flex-row @3xl/main:items-start",
+        className
+      )}
+    >
       {(hasSearch || hasCollapsible) && (
         // Sem busca, abaixo de 768px o grupo só teria controles escondidos: some inteiro para
         // não deixar o `gap` da coluna como espaço fantasma acima das ações.
@@ -299,6 +377,11 @@ export function ListToolbar({
           {hasCollapsible && (
             <div className="hidden @3xl/main:contents">
               {filters}
+              {hasAdvanced && (
+                <AdvancedFiltersPopover count={advancedFilterCount}>
+                  {advancedFilters}
+                </AdvancedFiltersPopover>
+              )}
               {hasSort && (
                 <SortSelect
                   sort={sort}
@@ -329,27 +412,14 @@ export function ListToolbar({
           )}
         >
           {hasCollapsible && (
-            <Button
-              variant="outline"
-              size="icon"
-              className="relative @3xl/main:hidden"
-              onClick={() => setFiltersOpen(true)}
-              aria-label={
-                activeFilterCount > 0
-                  ? `Filtros e ordenação (${activeFilterCount} ativos)`
-                  : "Filtros e ordenação"
-              }
-            >
-              <LuListFilter className="size-4" />
-              {activeFilterCount > 0 && (
-                <Badge
-                  variant="secondary"
-                  className="absolute -top-1.5 -right-1.5 h-4 min-w-4 justify-center px-1 text-[0.625rem] tabular-nums"
-                >
-                  {activeFilterCount}
-                </Badge>
-              )}
-            </Button>
+            <FiltersButton
+              title={filtersTitle}
+              activeCount={activeFilterCount}
+              wide={isFiltersButtonWide}
+              isExpanded={filtersSurface !== "closed"}
+              expandedSectionId={filtersSurface === "section" ? filtersSectionId : undefined}
+              onClick={toggleFilters}
+            />
           )}
           {mobileActions ? (
             <>
@@ -369,15 +439,30 @@ export function ListToolbar({
         </div>
       )}
 
+      {hasCollapsible && filtersSurface === "section" && (
+        <section
+          id={filtersSectionId}
+          data-slot="list-toolbar-filters-section"
+          aria-label={filtersTitle}
+          className="bg-muted/30 flex flex-col gap-3 rounded-lg border p-3"
+        >
+          {stackedFilters}
+          {activeFilterCount > 0 && onClearFilters && (
+            <Button variant="ghost" size="sm" className="self-start" onClick={onClearFilters}>
+              Limpar filtros
+            </Button>
+          )}
+        </section>
+      )}
+
       {hasCollapsible && (
         // Dialog, não Sheet nem Drawer: `overlays.md` proíbe Sheet lateral no app
         // e `vaul` não é dependência de nenhum dos 5.
         <FormDialog
-          open={filtersOpen}
-          onOpenChange={setFiltersOpen}
-          title="Filtros e ordenação"
+          open={filtersSurface === "dialog"}
+          onOpenChange={(open) => setFiltersSurface(open ? "dialog" : "closed")}
+          title={filtersTitle}
           size="sm"
-          bodyClassName="space-y-4"
           footer={
             <>
               {activeFilterCount > 0 && onClearFilters && (
@@ -395,16 +480,7 @@ export function ListToolbar({
             </>
           }
         >
-          {filters}
-          {hasSort && (
-            <SortSelect
-              sort={sort}
-              order={order}
-              options={sortOptions!}
-              onChange={onSortChange!}
-              className="w-full"
-            />
-          )}
+          {stackedFilters}
         </FormDialog>
       )}
     </div>

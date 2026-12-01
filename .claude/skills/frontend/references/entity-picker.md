@@ -20,6 +20,7 @@ para cadastrar a dependência. FK nunca é `Select` estático nem `Input` de ID 
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | FK para entidade do tenant criável no fluxo (cliente, contato, fornecedor, veículo) | **EntityPicker com quick-create** (`createLabel` + `onCreateNew`) |
 | FK para entidade do tenant não-criável no fluxo (org no admin, inventário externo)  | EntityPicker **sem** `createLabel`/`onCreateNew` (CTA some)       |
+| Picker dentro de um dialog que já é nível 2 (hub → ação)                        | Wrapper com `quickCreate={false}` + `emptyText` que diz onde cadastrar (Gotchas §Dialog-em-Dialog) |
 | FK cuja lista é pequena/bounded (membros da org, responsável) ou cujo endpoint não tem `search` | EntityPicker + **adapter** (receitas de adaptação, abaixo) — continua sendo picker |
 | Valor que NÃO é registro: enum, status, tipo, opção fixa; catálogo fechado do sistema (papéis/roles) | `Select` — não é FK de entidade do tenant                    |
 | Seletor de CONTEXTO global (trocar org/cliente ativo no header/sidebar)         | `DropdownMenu` — não é campo de form                                |
@@ -278,6 +279,12 @@ migration).
 - **Dialog-em-Dialog:** o quick-create abrindo `*FormDialog` por cima de um form que já é Dialog é
   **exceção deliberada e sancionada** (ver `overlays.md`). O FormDialog quase-fullscreen
   (`h-[90vh] w-[92vw] max-w-[min(1100px,92vw)]`) deixa óbvio que é overlay, não navegação.
+- **Quick-create DESLIGADO em dialog de nível 2** (padrões de tela 2026-12-01): a exceção acima vale
+  quando o form pai é o nível 1. Num dialog que já abriu sobre outro (hub → ação), o "Novo…" seria
+  o 3º nível, proibido (`overlays.md` §Don'ts). O wrapper recebe `quickCreate={false}` (ou a prop
+  equivalente do app; no fim é não passar `createLabel`/`onCreateNew`) e um `emptyText` que diz
+  onde criar ("Cadastre a conta em Financeiro › Contas"). Canônico: promoservice, dialog "Baixar
+  parcela" com `<BankAccountPicker quickCreate={false} />`.
 - **IDs numéricos:** `EntityPicker.value` é `string | null` e `getId` TEM de devolver string —
   `String(id)` nas duas pontas (`getId={(c) => String(c.id)}`; `onChange={(id) => setId(id ? Number(id) : null)}`).
 - **`shouldFilter={false}` é inegociável** — reativar o filtro client-side do cmdk esconde

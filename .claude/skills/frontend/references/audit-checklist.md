@@ -28,7 +28,9 @@ rg -n 'placeholder=".*(ID|UUID|[Ii]dentificador)' frontend/src
 rg -n "AlertDialog" frontend/src --glob '!**/ui/**'
 rg -n "window\.confirm|[^.]alert\(" frontend/src
 rg -n ">Nenhum" frontend/src --glob '!**/ui/**'
-fd -t f 'breadcrumb.tsx|Can.tsx|bulk-action-bar.tsx' frontend/src
+fd -t f 'breadcrumb.tsx|Can.tsx|bulk-action-bar.tsx|bulk-actions-menu.tsx' frontend/src
+# seleção em lote fora da SelectionBar (a trava selection-guard.test.ts acusa as mesmas)
+rg -n "BulkActionsMenu|selectAllMatchingMenuAction|Limpar seleção" frontend/src --glob '!**/ui/selection-bar*'
 # form dialog cru + altura estática + 2ª fonte de foco (o React chama .focus() independente do Radix)
 rg -ln "DialogContent" frontend/src/components --glob '!**/ui/**'
 rg -n "max-h-\[8[05]vh\]|h-\[9[02]vh\]" frontend/src
@@ -114,6 +116,11 @@ rg -o 'Content-Security-Policy "[^"]*"' config/nginx/snippets/security-headers-b
 - [ ] **Wrapper de conteúdo do shell sem `@container/main`** → adicionar (e no `<main>` do full-bleed).
 - [ ] **`TabsList` com `h-auto`/`flex-wrap`** → remover; o componente compacta e vira `Select`.
 - [ ] **Subtítulo do header sem `truncate max-sm:hidden`** / bloco do título sem `min-w-0`.
+- [ ] **Título do header com `truncate` no celular** → até 2 linhas (`max-sm:line-clamp-2
+      max-sm:leading-tight max-sm:text-balance` + `sm:truncate`); os botões do header ficam todos
+      (sobram ~110px no app instalado, auditoria 2026-11-30).
+- [ ] **Faixa de ações da página no celular sob o header sem nenhuma tela passando `actions`** →
+      slot morto, remover; se há tela que passa, a faixa leva `data-scroll-x="<motivo>"`.
 - [ ] **Texto secundário largo virando altura no celular** → `max-sm:hidden` ou `truncate`/`line-clamp-1`.
 - [ ] **Valor monetário/KPI cortado** → `tabular-nums whitespace-nowrap` + tamanho por container.
 - [ ] **Conferência visual** em 1024 / 1280 / 1366 com a sidebar ABERTA e em 390: sem 2ª linha de
@@ -165,7 +172,15 @@ rg -o 'Content-Security-Policy "[^"]*"' config/nginx/snippets/security-headers-b
       `MaskedInput` + `lib/utils/masks.ts` (item 8h do `SKILL.md`).
 - [ ] **Impressão por `body * { visibility: hidden }`, `<iframe>`/`window.open` com HTML manual ou
       lib de PDF no cliente** → `PrintSheet` + `Doc*` (`printing.md`).
+- [ ] **Ação em lote fora da `SelectionBar`** (botão "Ações" no toolbar, item de seleção no ⋮, barra
+      própria `fixed`) → `SelectionBar` + rota `<tela>-selected` (`list-screen.md` § "Seleção em
+      lote"); junto, a limpeza visual da tela (§ "Limpeza visual").
+- [ ] **Barra de seleção sem Excluir/Editar quando a entidade tem os dois de 1 item** (só a ação de
+      fluxo, ex. "Publicar N"), ou lote mais frouxo que o item: gate pela permissão da tela, sem a
+      confirmação do excluir de 1 item, checkbox de 2 estados no form em lote, falha sem relatório
+      por item → `list-screen.md` § "Excluir e Editar em lote" (pedido do usuário 2026-12-01).
 - [ ] **Resíduo morto da casca**: `ui/breadcrumb.tsx`, `auth/Can.tsx`, `ui/bulk-action-bar.tsx`,
+      `ui/bulk-actions-menu.tsx`,
       `documents/DocumentPreviewDialog.tsx` do nexarena sem import → apagar (e imports órfãos);
       login em `/login` → `/auth/login` (skill `app-scaffold`).
 - [ ] **`event.preventDefault()` no `onSelect` do item que abre o file picker** → tirar; o menu tem

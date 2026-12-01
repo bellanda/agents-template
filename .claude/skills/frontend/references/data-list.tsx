@@ -91,6 +91,12 @@ export interface DataListProps<T> {
   /** Spread direto do `usePagedList` / `useCollectionList`. */
   isLoading: boolean;
   isFetching: boolean;
+  /**
+   * `isPlaceholderData` do TanStack Query (chega de graça no spread do `usePagedList`): as linhas
+   * na tela são da página/filtro ANTERIOR, seguradas pelo `keepPreviousData`. É o único momento
+   * em que a lista escurece. Sem ele, o modo páginas cai no `isFetching` (ver `dimming`).
+   */
+  isPlaceholderData?: boolean;
   total: number;
   /**
    * Paginação numerada. `page` mora na URL e a tela é dona dela, o DataList só pede a troca.
@@ -250,6 +256,9 @@ function ActionButtons<T>({ actions, item }: { actions: DataListAction<T>[]; ite
   );
 }
 
+/** Column classes that already decide how the text overflows. */
+const COLUMN_OWNS_OVERFLOW = /(^|\s)(truncate|whitespace-nowrap|line-clamp-\S+)(\s|$)/;
+
 /**
  * Células de texto livre (título + subtítulo do card) quebram linha e partem palavra longa
  * (e-mail, razão social) em vez de empurrar as colunas de valor para fora do cartão: o `td` é
@@ -258,8 +267,13 @@ function ActionButtons<T>({ actions, item }: { actions: DataListAction<T>[]; ite
  */
 function desktopCellClass<T>(column: DataListColumn<T>, primary: DataListColumn<T>) {
   const freeText = column === primary || column.role === "secondary";
+  // The column's own overflow choice wins: with `truncate` (slug, id, one-line name) the cell keeps
+  // the width box but must not also get the wrap classes, which tailwind-merge leaves side by side
+  // and the slug wrapped onto 3 lines at 1440px (akmeo ai-budgets, audit 2026-11-30).
+  const ownsOverflow = COLUMN_OWNS_OVERFLOW.test(column.className ?? "");
   return cn(
-    freeText && "max-w-[22rem] min-w-[9rem] whitespace-normal [overflow-wrap:anywhere]",
+    freeText && "max-w-[22rem] min-w-[9rem]",
+    freeText && !ownsOverflow && "whitespace-normal [overflow-wrap:anywhere]",
     column.className
   );
 }
@@ -480,7 +494,10 @@ function ResponsiveRows<T>({
               <div
                 key={getRowId(item)}
                 onClick={rowClick(item)}
-                className={cn(selection && "relative")}
+                // cursor-pointer: the card is the click target (same as the default card); it also
+                // tells the visual-QA harness the card navigates, so its title link is not a
+                // separate touch target (promoservice os-list, fleet audit 2026-11-30).
+                className={cn(selection && "relative", onRowClick && "cursor-pointer")}
               >
                 {selectionBox(item)}
                 {renderCard(item, { actions: actionsNode })}
@@ -526,11 +543,20 @@ function ResponsiveRows<T>({
               </div>
 
               {meta.length > 0 && (
-                <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t pt-3 text-xs">
+                // `items-center`: rótulo e valor no MESMO eixo. O valor pode ser um controle mais alto
+                // que o texto (botão "Publicar", select "Na loja"); sem isto o rótulo ficava colado no
+                // topo da linha, desalinhado (pedido do usuário 2026-11-30, prints do Marcelo em
+                // Pendências). Os `data-slot` são o contrato da checagem `label-control-misaligned`
+                // do QA visual (`e2e/visual/checks.ts`): não renomeie sem mudar lá.
+                <dl className="mt-3 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 border-t pt-3 text-xs">
                   {meta.map((column) => (
-                    <div key={column.id} className="contents">
-                      <dt className="text-muted-foreground">{column.header}</dt>
-                      <dd className="truncate text-right">{cardContent(column, item)}</dd>
+                    <div key={column.id} data-slot="data-list-meta-row" className="contents">
+                      <dt data-slot="data-list-meta-label" className="text-muted-foreground">
+                        {column.header}
+                      </dt>
+                      <dd data-slot="data-list-meta-value" className="truncate text-right">
+                        {cardContent(column, item)}
+                      </dd>
                     </div>
                   ))}
                 </dl>
@@ -721,6 +747,7 @@ export function DataList<T>({
   onRowClick,
   isLoading,
   isFetching,
+  isPlaceholderData,
   total,
   page = 1,
   pageSize = 1,
@@ -809,9 +836,13 @@ export function DataList<T>({
     );
   }
 
-  // Troca de página/filtro escurece a página atual (mantida pelo `keepPreviousData`
-  // do `usePagedList`) até a próxima chegar, em vez de piscar um skeleton.
-  const dimming = isFetching && !isLoading;
+  // Escurece (e trava o clique) SÓ enquanto as linhas na tela são da página/filtro/ordenação
+  // ANTERIOR, seguradas pelo `keepPreviousData` do `usePagedList`, em vez de piscar um skeleton.
+  // Nunca ao buscar a PRÓXIMA página nem em refetch de fundo (foco, invalidação, polling): a
+  // lista "piscava" no fim da rolagem e a cada atualização (pedido do usuário 2026-11-30,
+  // Campanhas › Envios). No modo rolagem a troca de filtro muda a query key e cai no skeleton,
+  // então lá só escurece quem segura a página anterior de propósito (`isPlaceholderData`).
+  const dimming = isPlaceholderData ?? (isFetching && !isLoading && !infinite);
 
   return (
     <div ref={topRef} className={cn("scroll-mt-20 space-y-3", className)}>

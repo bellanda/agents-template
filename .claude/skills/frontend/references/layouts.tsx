@@ -21,6 +21,7 @@
 
 import { AppSidebar } from "@/components/sidebar/app-sidebar";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { SelectionBarHost } from "@/components/ui/selection-bar";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { usePageHeader } from "@/contexts/PageHeaderContext";
@@ -70,8 +71,11 @@ function SidebarShell({
               {/* min-w-0 + truncate: sem eles o subtítulo quebra em 2 linhas no celular.
                   Subtítulo some no celular (decisão 2026-10-09). */}
               <div className="flex min-w-0 flex-col gap-0.5">
+                {/* Phone: the title takes up to 2 balanced lines. Bell + search + reload + ⋮ leave ~110px
+                    and a 1-line truncate cut it to "Painel finance…", "Conciliação b…" (audit 2026-11-30).
+                    Every button stays; from `sm` up it is one truncated line again. */}
                 {title && (
-                  <h1 className="truncate text-base leading-none font-bold tracking-tight">
+                  <h1 className="text-base leading-none font-bold tracking-tight max-sm:line-clamp-2 max-sm:leading-tight max-sm:text-balance max-sm:wrap-break-word max-sm:hyphens-auto sm:truncate">
                     {title}
                   </h1>
                 )}
@@ -88,12 +92,20 @@ function SidebarShell({
             </div>
           </div>
         </header>
-        {/* Full-bleed: o próprio <main> é o @container/main. */}
+        {/* Full-bleed: o próprio <main> é o @container/main.
+            O padding de baixo soma a barra de atalhos do celular (`--bottom-nav-h`) e a barra de
+            seleção em lote (`--selection-bar-h`): o último item da lista nunca fica coberto. As duas
+            vars vêm do `index.css` (`:root:has([data-mobile-bottom-nav])` / `[data-selection-bar]`). */}
         <main
-          className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${fullBleed ? "@container/main" : ""}`}
+          className={`flex min-h-0 flex-1 flex-col overflow-y-auto pb-[calc(max(env(safe-area-inset-bottom),var(--bottom-nav-h))+var(--selection-bar-h))] ${fullBleed ? "@container/main" : ""}`}
         >
           {children}
         </main>
+        {/* Slot da barra de seleção em lote (usuário, 2026-12-01): ÚLTIMO filho do SidebarInset,
+            FORA do <main> (um sticky dentro do <main> com overflow gruda nele, não na tela). A
+            `SelectionBar` da tela entra aqui por portal e fica no rodapé da coluna de conteúdo,
+            com a sidebar aberta, recolhida ou no celular. Ver ui/selection-bar.tsx. */}
+        <SelectionBarHost />
       </SidebarInset>
     </SidebarProvider>
   );

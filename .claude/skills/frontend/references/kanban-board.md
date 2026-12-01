@@ -9,7 +9,7 @@
 
 | Peça | Arquivo | Regra |
 | ---- | ------- | ----- |
-| Rota | `crm/quadro.tsx` | `beforeLoad` síncrono com a permissão de gerência; `validateSearch: parseBoardSearch`; filtros/seleção/ações em lote aqui. |
+| Rota | `crm/quadro.tsx` | `beforeLoad` síncrono com a permissão de gerência; `validateSearch: parseBoardSearch`; filtros e seleção aqui; as ações em lote ficam na `SelectionBar` do rodapé (nunca no toolbar). |
 | Quadro | `board/Board.tsx` | `DndContext` + `collisionDetection` (`pointerWithin`, cai em `rectIntersection` p/ teclado/toque) + `DragOverlay` com o card fantasma. Colunas = droppable, cards = só draggable. |
 | Coluna | `board/BoardColumn.tsx` | `useDroppable({id: key, disabled})`, `memo`, cabeçalho recolhível (fechadas começam recolhidas só com a contagem), "carregar mais" por rolagem até o fim (`NEAR_END_PX`) **e** botão explícito. Mobile: `w-[85%] snap-start`, container query `@xl/main:w-72`. |
 | Card | `board/BoardCard.tsx` | `memo`; `useDraggable` com `data: {item, columnKey}`; reutiliza o card da lista. |
@@ -18,7 +18,7 @@
 | Cache | `board/board-cache.ts` | helpers puros sobre o `BoardResponse`: `moveCard` (otimista + patch de SSE), rollback por snapshot, anexar página, contagens das duas colunas. |
 | Relógio | `board/BoardClock.tsx` | UM `useNow(30s)` no provider; só as folhas (`SlaBar`) re-renderizam; os `children` mantêm identidade, então os cards memoizados NÃO re-renderizam pelo relógio. |
 | Filtros | `board/board-search.ts` + `BoardFilters.tsx` | tudo na URL (`validateSearch`), `selection.clear()` ao mudar filtro. |
-| Lote | `BulkDialogs.tsx` + `ui/bulk-actions-menu` + `useListSelection` | `versions` por id (trava otimista): o que mudou desde que abriu volta como `stale_version` e o resumo agrupa os ignorados por motivo. Teto `MAX_BULK_IDS=200`. |
+| Lote | `BulkDialogs.tsx` + `ui/selection-bar` + `useListSelection` | `versions` por id (trava otimista): o que mudou desde que abriu volta como `stale_version` e o resumo agrupa os ignorados por motivo. Teto da seleção = o `maxSelected` da tela (kailos: `MAX_SELECTED_ATTENDANCES` = 2.000); a ação envia em blocos de 200 por request. |
 
 ### Sensores
 

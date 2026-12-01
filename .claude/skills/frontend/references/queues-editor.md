@@ -84,7 +84,9 @@ Regra de negócio e backend → skill `integrations` › `human-handoff-queues.m
   de 20/11" + botão **"Ausência"** (só ícone no celular, alvo ≥36px; o grid de membros leva
   `[&>*]:min-w-0` para não vazar a 390px). "Próximo a receber" pula quem está ausente AGORA (agendada
   ainda conta). Card da equipe mostra "{n} ausente(s)" (`absent_member_count`).
-- **`MemberAbsenceDialog`** (`FormDialog` `size="lg"`, abre por cima do editor), pastas
+- **Etapa "Ausência" do próprio editor** (2026-12-01: troca o corpo do MESMO `FormDialog`, com
+  "Voltar" e foco de volta no botão "Ausência" do membro; nunca um dialog por cima do editor,
+  que seria 3º nível — `overlays.md` §Etapa), pastas
   `components/settings/sections/queues/absence/`: Motivo (Pausa curta · Folga · Férias / viagem · Sem
   novos leads (advertência) · Outro) → Início (Agora / Agendar) → Até (1 hora · 3 horas · Fim do dia ·
   1 · 3 · 7 dias · data · Sem data), padrão do "Até" segue o motivo (pausa 3 h, folga 1 dia, férias e

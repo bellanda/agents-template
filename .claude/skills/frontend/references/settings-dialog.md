@@ -149,7 +149,8 @@ equipe adotam o mesmo fluxo; só o conjunto de papéis/permissões varia.
   `useListOrgInvites`, `useListRoles`, `useListPermissions`, `useCreateInvite`,
   `useUpdateMemberPermissions`, `useRemoveUserFromOrg`…).
 - Clique no card → `MemberDetailDialog` (papel + permissões efetivas — `EffectivePermissions`,
-  `PermissionPickerColumns`, `RoleInfoDialog`; ver `agent-instructions.md` para o mesmo picker em
+  `PermissionPickerColumns`, `RoleInfoPanel` inline no lugar do picker, nunca `RoleInfoDialog`:
+  `permissions-display.md` §Informação da função; ver `agent-instructions.md` para o mesmo picker em
   colunas). O dialog guarda **`activeMemberId`**, não snapshot do membro (depois de trocar foto ou
   papel ele lê a lista nova).
 - Acesso é **só por convite**: login Google ou a senha que a pessoa cria pelo link. Sem "criar usuário
@@ -171,6 +172,19 @@ entidade-alvo vem 100% do param. App com `organizationStore` (todos hoje) usa o 
   `useState`). Não há tela de detalhe dentro do hub e nunca rota.
 - Dialogs de ação (detail/confirm/create/invite) abrem POR CIMA do hub com `useState` local —
   ver don'ts de `overlays.md` (hub→ação efêmera é o caso permitido de Dialog-em-Dialog).
+- **O `DialogContent` do hub leva `data-nested-ok`** (2026-11-30): é a marca de que os editores
+  abertos por cima dele (editor de função, editor de equipe, convite) são hub → ação efêmera. O
+  QA visual (`nested-dialog`) só aceita dialog sobre dialog quando o de BAIXO tem a marca; sem ela
+  todo editor do hub vira achado duro. Só o hub leva a marca: editor, picker e dialog de página não.
+  Hub em `DialogContent` cru: o atributo direto. Hub montado em `FormDialog`: a prop **`nestedOk`**
+  (`<FormDialog nestedOk …>`), que põe o `data-nested-ok` no content; o `FormDialog` não repassa
+  `data-*` solto, de propósito (a marca é uma decisão declarada, não um atributo que escapa).
+- **Nunca um 3º nível** (decisão 2026-11-30; casos: "Ausência" sobre o editor de equipe sobre o hub
+  no kailos/emporion, `MemberDetailDialog` no promoservice). Hub → editor é o teto. O que abriria
+  por cima de um editor filho do hub vira **seção inline/recolhível dentro do próprio editor**
+  (mesmo desenho do "Mais filtros" no dialog de filtros) ou, quando é um formulário inteiro
+  ("Ausência"), uma **etapa que troca o corpo do mesmo `FormDialog`** (`overlays.md` §Etapa;
+  2026-12-01). Única exceção: `ConfirmDialog` de ação destrutiva.
 - `PortalCredentialsDialog`/`InviteLinkDialog` seguem o mesmo molde (abrem por cima, fecham sem tocar na URL).
 
 ## Rascunho sujo: `useUnsavedChangesGuard` (kailos 2026-11-13; frota inteira 2026-11-14)

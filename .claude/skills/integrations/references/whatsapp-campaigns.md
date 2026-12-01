@@ -162,6 +162,27 @@ depois de criada): contexto da campanha escrito pela loja (data/horário do even
 truncado e entre aspas no bloco "MENSAGEM ATIVA". NÃO confundir com o "pedido livre" do ritmo, que só
 orienta a sugestão de lotes.
 
+**Teto mensal de gasto** (2026-11-30): o tick limita o lote pelo que resta do teto em R$ e pausa
+todas as campanhas da loja com `pause_reason = cost_cap`. Regra inteira em `whatsapp-costs.md`.
+
+**Excluir campanha = soft delete** (pedido do Marcelo, decisão do usuário 2026-11-30; kailos
+migration `20261130400000_whatsapp_campaign_soft_delete.sql`, portado para emporion):
+- `DELETE /whatsapp/campaigns/{id}` grava `whatsapp_campaigns.deleted_at`. Só `draft`, `cancelled`
+  e `completed` (`DELETABLE_STATUSES`); `running`/`paused` devolve **409** (pare ou cancele antes).
+- **Some de:** toda lista, seletor e detalhe de campanha (repo com `deleted_at IS NULL` em `list`,
+  `get`, e em `crm_report_repository.get_campaign_times`, que alimenta o relatório por campanha).
+- **NUNCA some de:** trava de mesma mensagem em 72 h, custos, histórico de mensagens e
+  atendimentos. O cliente recebeu a mensagem de verdade; esses leem `whatsapp_messages` /
+  `whatsapp_message_charges`, não a tabela de campanha. Filtrar `deleted_at` neles reabriria o
+  reenvio do mesmo texto e faria o custo do mês encolher.
+- **Corrida fechada dos dois lados, no SQL:** `soft_delete` exige status excluível no próprio
+  `UPDATE`; `transition`, `list_running*`, `sum_running_queued` e `pause_running_of_org` exigem
+  `deleted_at IS NULL`. Um "Iniciar" disputando com o "Excluir" nunca deixa campanha escondida
+  rodando.
+- Auditoria: evento `deleted` em `whatsapp_campaign_events` na MESMA instrução (CTE), com ator.
+- Tela do detalhe e dialog "Envios" → gate `frontend`, `list-screen.md` §"Sub-lista longa de um
+  detalhe".
+
 ## 3. Templates — criar, sincronizar e enviar (kailos `services/portals/whatsapp/`)
 
 Fonte da verdade do status é a Meta; o banco (`whatsapp_templates`) é espelho. Envio só com `APPROVED`.

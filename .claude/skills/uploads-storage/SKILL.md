@@ -468,7 +468,9 @@ acima de 700 MB RSS, transcode dentro do request).
   `upload-staging:/app/upload-staging` criado no Dockerfile com dono `app` (o bind `./backend/uploads` é root em
   alguns hosts). TTL 6 h; varredura ao criar sessão e no startup. Fora do Valkey (`allkeys-lru` despeja estado).
 - **Processamento pesado** (transcode) roda em background sobre a sessão: `processing → ready|failed`, o cliente
-  consulta o `GET` a cada 2 s. Nunca dentro do request (524 da Cloudflare). Ex.: WhatsApp `POST /whatsapp/media/prepare`.
+  consulta o `GET` a cada 2 s. Nunca dentro do request (524 da Cloudflare). Quando o passo seguinte é a ação do
+  usuário (enviar), o SERVIDOR a conclui com o contexto recebido (idempotente, falha visível com reenviar): o
+  PWA do iOS recarrega no meio (kailos 2026-11-27). Ex.: WhatsApp `POST /whatsapp/media/prepare` com `send`.
 - **Destino:** `save_upload` checa `file.size` antes de ler; `raw`/`document` > 16 MiB vão por
   `StorageBackend.save_fileobj` (B2: `upload_fileobj` + `TransferConfig` 16 MiB × 2, checksum `when_required`;
   local: `copyfileobj` em thread). Envio para terceiro (Meta) a partir do arquivo local (`CurlMime(local_path=)`),

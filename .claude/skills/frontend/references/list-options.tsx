@@ -200,18 +200,34 @@ export function ListSummary({ mode, loaded, total, page, pageSize, countLabel }:
 /**
  * Fim da lista infinita: sentinela (carrega quando o usuário ROLA até aqui) + "Carregar
  * mais" (lista que não enche a tela não rola; teclado; leitor de tela).
+ *
+ * `autoLoad={false}` desmonta a sentinela: a lista só avança pelo botão. É o que permite pôr
+ * conteúdo ABAIXO da lista (vitrine pública, seção em página longa) sem que o scroll dispare
+ * páginas por trás dele (veio da vitrine do nexarena, adotado no canônico em 2026-11-30).
+ * `label` troca o texto do botão; `className` é o destaque visual de cada app (identidade).
  */
-export function InfiniteListLoader({ controls }: { controls: InfiniteListControls }) {
+export function InfiniteListLoader({
+  controls,
+  autoLoad = true,
+  label = "Carregar mais",
+  className,
+}: {
+  controls: InfiniteListControls;
+  autoLoad?: boolean;
+  label?: string;
+  className?: string;
+}) {
   const sentinelRef = useInfiniteScrollSentinel(controls);
   if (!controls.hasNextPage) return null;
   return (
-    <div ref={sentinelRef} className="flex justify-center">
+    <div ref={autoLoad ? sentinelRef : undefined} className="flex justify-center">
       <Button
         variant="outline"
         disabled={controls.isFetchingNextPage}
         onClick={() => controls.fetchNextPage()}
+        className={className}
       >
-        {controls.isFetchingNextPage ? "Carregando…" : "Carregar mais"}
+        {controls.isFetchingNextPage ? "Carregando…" : label}
       </Button>
     </div>
   );

@@ -165,11 +165,19 @@ export function PermColumn({
 
   return (
     <ColumnShell title={title} highlight={highlight}>
-      <div className="space-y-3">
-        {groups.length === 0 ? <EmptyRow text="—" /> : null}
+      {/* ONE grid for the whole column; groups and rows are subgrids of it, so the verb badge is a
+          shared `auto` track (as wide as the longest verb on screen) and every permission title
+          starts at the same x. Before (fleet audit 2026-11-30, P8) each row was its own flex and
+          "Ver" / "Registrar venda" pushed the titles to different offsets. */}
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2 gap-y-3">
+        {groups.length === 0 ? (
+          <div className="col-span-full">
+            <EmptyRow text="—" />
+          </div>
+        ) : null}
         {groups.map((group) => (
-          <div key={group.group} className="space-y-1">
-            <div className="flex items-center gap-2 px-0.5">
+          <div key={group.group} className="col-span-full grid grid-cols-subgrid gap-y-1">
+            <div className="col-span-full flex items-center gap-2 px-0.5">
               <span className="text-xs font-medium">{group.groupPt}</span>
               <span className="text-muted-foreground text-[10px]">({group.items.length})</span>
             </div>
@@ -181,25 +189,26 @@ export function PermColumn({
                 <div
                   key={perm.permission}
                   className={cn(
-                    "group flex items-center justify-between gap-2 rounded-md border p-2 transition-all",
+                    "group col-span-full grid grid-cols-subgrid items-center rounded-md border p-2 transition-all",
                     isLocked
                       ? "bg-muted/40 cursor-not-allowed opacity-40"
                       : "hover:bg-accent cursor-pointer"
                   )}
                   onClick={() => !isLocked && onToggle(perm.permission)}
                 >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Badge
-                      variant="outline"
-                      className={cn("h-5 shrink-0 gap-1 px-1.5 font-normal", meta.badgeClass)}
-                    >
-                      <Icon className="h-3 w-3" />
-                      {meta.label}
-                    </Badge>
-                    <div className="min-w-0">
-                      <span className="block truncate text-sm">{perm.pt}</span>
-                      <code className="text-muted-foreground text-[10px]">{perm.permission}</code>
-                    </div>
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      "h-5 gap-1 justify-self-start px-1.5 font-normal whitespace-nowrap",
+                      meta.badgeClass
+                    )}
+                  >
+                    <Icon className="h-3 w-3" />
+                    {meta.label}
+                  </Badge>
+                  <div className="min-w-0">
+                    <span className="block truncate text-sm">{perm.pt}</span>
+                    <code className="text-muted-foreground text-[10px]">{perm.permission}</code>
                   </div>
                   <DirectionChevron direction={direction} />
                 </div>

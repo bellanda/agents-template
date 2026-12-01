@@ -184,7 +184,11 @@ puras + anti-loop), `use-app-version-watcher.ts` (hook, montado UMA vez no `__ro
 volta pelo cookie de refresh no boot, como no F5.
 
 - **Quando checa:** `visibilitychange`→visible e `focus`; a cada 5 min com a aba visível; em
-  `vite:preloadError` (`preventDefault` + reload na hora, o chunk velho já sumiu).
+  `vite:preloadError` (reload na hora, o chunk velho já sumiu). **NUNCA `preventDefault`** no
+  handler: o Vite faz o `import()` resolver `undefined` e o `lazyRouteComponent` estoura com "Cannot
+  read properties of undefined (reading 'component')" (nexarena prod 2026-11-25..26, abas velhas e
+  bots); deixando o erro seguir, a rota cai no `RouteErrorFallback` (`isChunkLoadError`). O teste
+  registra o handler de verdade no `window` e exige `defaultPrevented === false` (6 apps + template).
 - **Versão nova (`updatePending`):** aba oculta → reload imediato; próxima navegação
   (`router.subscribe("onBeforeNavigate")`) → `window.location.assign(toLocation.href)`; parado na
   tela → `UpdateBanner` "Nova versão disponível — atualizando em 15s" + "Atualizar agora". O contador

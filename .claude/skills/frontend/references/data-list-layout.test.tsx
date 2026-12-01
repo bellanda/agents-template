@@ -114,6 +114,21 @@ describe("DataList responsive contract", () => {
     expect(cells[3]!.className).not.toContain("whitespace-normal");
   });
 
+  it("lets a free-text column that truncates itself stay on one line", () => {
+    const columns = COLUMNS.map((column) =>
+      column.id === "email" ? { ...column, className: "truncate" } : column
+    );
+    const { container } = render(<DataList {...listProps({ columns })} />);
+    const email = container.querySelectorAll("tbody tr:first-child td")[1]!;
+
+    // akmeo ai-budgets (audit 2026-11-30): the wrap classes sat next to `truncate` and the slug
+    // wrapped onto 3 lines. The width box stays, so the ellipsis has something to cut against.
+    expect(email.className).toContain("truncate");
+    expect(email.className).toContain("max-w-[22rem]");
+    expect(email.className).not.toContain("whitespace-normal");
+    expect(email.className).not.toContain("overflow-wrap");
+  });
+
   it("keeps the card title readable next to a wide badge", () => {
     const { container } = render(<DataList {...listProps()} />);
     const badgeBox = container.querySelector(`${CARDS} .max-w-\\[60\\%\\]`);
@@ -132,6 +147,21 @@ describe("DataList responsive contract", () => {
     // Free-text secondary lines (address, e-mail, notes) keep their second line; the title stays truncate.
     expect(secondary.className).toContain("line-clamp-2");
     expect(secondary.className).not.toContain("truncate");
+  });
+
+  // User request 2026-11-30 (Marcelo's Pendências screenshots): a card row whose value is a
+  // control ("Ações | [Publicar]", "Onde está | [Na loja]") left the label stuck to the top.
+  // The slots are the contract of the visual QA check `label-control-misaligned`.
+  it("centres the card's label on its value and exposes the row slots", () => {
+    const { container } = render(<DataList {...listProps()} />);
+    const row = container.querySelector(`${CARDS} [data-slot='data-list-meta-row']`)!;
+
+    expect(row.parentElement!.tagName).toBe("DL");
+    expect(row.parentElement!.className).toContain("items-center");
+    expect(row.querySelector("[data-slot='data-list-meta-label']")!.textContent).toBe("Total");
+    const value = row.querySelector("[data-slot='data-list-meta-value']")!;
+    expect(value.textContent).toBe("R$ 10,00");
+    expect(value.className).toContain("truncate");
   });
 
   it("sizes the grid variant by the list width instead of the viewport", () => {
@@ -185,6 +215,36 @@ describe("DataList shared behaviour", () => {
     expect(first!.closest("span")!.getAttribute("title")).toBe("Já entregue");
     fireEvent.click(first!);
     expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  // User request 2026-11-30 (Campanhas > Envios): the whole list "blinked" at the end of the
+  // scroll because fetching the NEXT page dimmed (and click-locked) the rows already loaded.
+  describe("dimming", () => {
+    const busyBox = (container: HTMLElement) => container.querySelector("[aria-busy]")!;
+    const infinite = { hasNextPage: true, isFetchingNextPage: true, fetchNextPage: vi.fn() };
+
+    it("never dims the loaded rows while the next page is being fetched", () => {
+      const { container } = render(<DataList {...listProps({ isFetching: true, infinite })} />);
+
+      expect(busyBox(container).getAttribute("aria-busy")).toBe("false");
+      expect(busyBox(container).className).not.toContain("opacity-60");
+      expect(busyBox(container).className).not.toContain("pointer-events-none");
+    });
+
+    it("dims the previous page while a page/filter/sort change is loading", () => {
+      const { container } = render(<DataList {...listProps({ isFetching: true })} />);
+
+      expect(busyBox(container).getAttribute("aria-busy")).toBe("true");
+      expect(busyBox(container).className).toContain("opacity-60");
+    });
+
+    it("does not dim on a background refetch of the same page", () => {
+      const { container } = render(
+        <DataList {...listProps({ isFetching: true, isPlaceholderData: false })} />
+      );
+
+      expect(busyBox(container).getAttribute("aria-busy")).toBe("false");
+    });
   });
 
   it("selects rows without opening them", () => {

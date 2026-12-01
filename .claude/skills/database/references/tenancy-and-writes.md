@@ -82,6 +82,10 @@
 - **Relatório/laudo sobre dado que é reescrito** (lake, tabela recarregada por pipeline) guarda um
   SNAPSHOT congelado das linhas de onde o número saiu, não só os ids: senão o relatório muda sozinho
   quando a base é reescrita.
+- **Endpoint de lote** (ação da `SelectionBar` sobre N ids) segue o formato do CRM (kailos
+  `services/crm/bulk_actions.py`): um savepoint por id, escrita pelo service de 1 item, resposta
+  `{updated, skipped: [{id, reason}]}`, até 200 ids por request; item que chama terceiro síncrono
+  fica no endpoint de 1 item (frontend `list-screen.md` § "Excluir e Editar em lote").
 - **Teste com concorrência real** usa fixture com dado commitado e conexão do pool por request
   (promoservice `tests/conftest.py` `race_env`: org e usuário apagados no teardown); o `client`
   padrão fixa UMA conexão com rollback e não enxerga corrida.

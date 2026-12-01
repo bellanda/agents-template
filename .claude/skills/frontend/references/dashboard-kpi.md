@@ -23,6 +23,16 @@ passado · Todos os tempos · Personalizado…
   marcado. Clicar aplica e fecha, sem botão Aplicar e sem navegar mês; dia mais antigo é
   "Personalizado…". Não existe chave de backend: o dia viaja como período personalizado de início =
   fim, e a comparação é o dia anterior. O gatilho mostra "sex., 06/11".
+  **Dentro de um overlay** (dialog "Filtros" do toolbar recolhido, popover "Mais filtros", lista
+  que mora num dialog) o `RecentDayDialog` NÃO abre dialog: mostra logo abaixo do período um campo
+  inline "Dia" (`Select` dos mesmos 30 dias, mais recente primeiro, já aberto ao escolher "Dia
+  recente"), com o mesmo contrato `onPick(dia)`. O campo fica visível enquanto um dia recente for o
+  filtro. A peça decide sozinha ao montar (`closest("[role=dialog]")`), sem prop de superfície no
+  `PeriodSelector`. Relato do usuário 2026-11-30: no celular, "Dia recente" abria um 2º dialog sobre o
+  de filtros, em todos os apps. Slots: `recent-day-inline` (campo), `recent-day-anchor` (marca).
+  **"Personalizado…" segue a mesma regra** (`CustomRangeDialog`, `components/dashboard/CustomRangeDialog.tsx`, canônico `custom-range-dialog.tsx`): na página é o `FormDialog` De/Até; dentro de overlay vira os dois campos de data inline, SEM botão próprio (mesma validação: Até ≥ De, teto `maxGapDays`, mensagem logo abaixo do par); slot `custom-range-inline`.
+  - **Inline aplica sozinho**: assim que o par fica válido (duas datas, De ≤ Até) o período é gravado. Filtro em superfície empilhada é ao vivo e o "Aplicar" do rodapé só fecha; com o botão "Aplicar período" as datas digitadas se perdiam em silêncio (revisão independente 2026-12-01). Os campos nascem VAZIOS até um intervalo personalizado ser o filtro (par pré-preenchido pareceria aplicado sem estar).
+  - **Visibilidade vem da escolha, não de um booleano solto**: os campos aparecem enquanto "Personalizado…" for a última linha escolhida ou o filtro aplicado. O `PeriodSelector` de cada app guarda UM estado `pendingChoice` (`"recent_day" | "custom" | null`), gravado em toda escolha da lista; os dois `useState` de "aberto" deixavam De/Até na tela depois de trocar para outro preset (mesma revisão).
   App sem período personalizado (akmeo, lista fechada com uma string só) manda `day:YYYY-MM-DD`
   nessa mesma string, e dia futuro vale como hoje.
 - Sem dependência nova: a grade é `Button` em `grid-cols-7`, não precisa de `react-day-picker`.
@@ -35,6 +45,7 @@ passado · Todos os tempos · Personalizado…
 | ---------------------------- | ---------------------------------------- | --------------------------------------------------------------------- |
 | `PeriodSelector`             | `components/dashboard/PeriodSelector.tsx` | `Select` de período + intervalo personalizado em `FormDialog`         |
 | `RecentDayDialog`            | `components/dashboard/RecentDayDialog.tsx` | Calendário de um dia dos últimos 30 (linha "Dia recente")             |
+| `CustomRangeDialog`          | `components/dashboard/CustomRangeDialog.tsx` | De/Até do "Personalizado…": dialog na página, campos inline em overlay |
 | `StatCard`                   | `components/dashboard/StatCard.tsx`       | Card de KPI: rótulo, valor, delta vs período anterior, ícone          |
 | `ui/chart.tsx`               | `components/ui/chart.tsx`                 | Wrapper shadcn de Recharts (`ChartContainer`, `ChartConfig`, tooltip) |
 | Barra de filtros do dashboard | `components/dashboard/GlobalFiltersBar.tsx` | Controles no topo à esquerda, acima das abas (ver `list-screen.md`) |

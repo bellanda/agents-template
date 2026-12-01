@@ -8,8 +8,8 @@ import { useCallback, useMemo, useRef, useState } from "react";
  *
  * **A seleção atravessa páginas.** Guarda o ITEM, não só o id: marcar 5 na página 1
  * e 3 na página 2 publica os 8, e a ação em lote precisa do rótulo de quem já saiu
- * da tela. "Selecionar a página" vale para a página visível — o rótulo no
- * `BulkActionsMenu` diz isso.
+ * da tela. "Selecionar a página" vale para a página visível — o rótulo na
+ * `SelectionBar` diz isso ("os N desta página").
  *
  * **"Selecionar todos da lista" (`replaceAll`).** A tela busca o filtro INTEIRO (todas as
  * páginas, `useSelectAllMatching`) e entrega aqui; a seleção vira exatamente esse conjunto, até o
@@ -30,6 +30,10 @@ import { useCallback, useMemo, useRef, useState } from "react";
  * busca/filtro. Um `useEffect` observando os filtros faria a limpeza acontecer um
  * render DEPOIS, e nesse intervalo a barra ofereceria ação sobre item que já
  * saiu do filtro.
+ *
+ * Toda tela que chama este hook renderiza a `SelectionBar` (`ui/selection-bar.tsx`), que recebe
+ * o retorno inteiro em `selection`. Multi-escolha DENTRO de form/picker/dialog não é ação em
+ * lote: o arquivo declara `// selection-ok: <motivo>` (trava `selection-guard.test.ts`).
  */
 export function useListSelection<T>(
   pageItems: T[],

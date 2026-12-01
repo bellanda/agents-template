@@ -1,24 +1,31 @@
 /**
- * Snippet to merge into the app's `frontend/playwright.config.ts` (canonical: kailos, 2026-11-05).
- * 1. Add the type imports below to the existing `@playwright/test` import.
- * 2. Paste `VISUAL_GLOB` + `VISUAL_LOCALE` near the other constants (keep `DEV_PORT`/`LIVE`/`BASE_URL`
- *    from the app's config; `LIVE` = `process.env.E2E_LIVE === "1"`, never prod).
- * 3. Add `testIgnore: VISUAL_GLOB` to EVERY existing functional project, then append the 3 projects.
- *    Also set the top-level `outputDir: "test-results/.playwright"` (see the example below):
- *    Playwright wipes `outputDir` on every run, `--grep` included, so the default
- *    (`test-results`) would delete every route's screenshots and `_parts` (akmeo, 2026-11-05).
- * 4. package.json: `"qa:visual": "bun e2e/visual/run.ts"`.
- * 5. .gitignore already covers `test-results/` (check).
+ * Playwright projects of the visual QA harness. Shared byte-for-byte across the fleet and IMPORTED
+ * by the app's `frontend/playwright.config.ts` (since 2026-11-30; before, each app pasted a copy
+ * of the projects and a new one, like `visual-mobile-xl`, meant editing 6 configs):
+ *
+ *   import { VISUAL_GLOB, VISUAL_PROJECTS } from "./e2e/visual/playwright-projects";
+ *   projects: [
+ *     { name: "iphone", testIgnore: VISUAL_GLOB, use: { ...devices["iPhone 15"] } },  // every
+ *     ...VISUAL_PROJECTS,                                           // functional project ignores it
+ *   ],
+ *
+ * The app's config also needs `outputDir: "test-results/.playwright"`: Playwright wipes
+ * `outputDir` on every run, `--grep` included, so the default (`test-results`) would delete every
+ * route's screenshots and `_parts` (akmeo, 2026-11-05). package.json:
+ * `"qa:visual": "bun e2e/visual/run.ts"` and
+ * `"qa:visual:selftest": "playwright test --config e2e/visual/selftest.config.ts"`.
  */
 import {
-  defineConfig,
   devices,
   type PlaywrightTestOptions,
   type PlaywrightWorkerOptions,
+  type Project,
 } from "@playwright/test";
 
-// Visual QA has its own opt-in projects (`bun run qa:visual`); the functional ones skip it.
-const VISUAL_GLOB = "**/e2e/visual/**";
+/** Visual QA has its own opt-in projects (`bun run qa:visual`); the functional ones skip it. */
+export const VISUAL_GLOB = "**/e2e/visual/**";
+const VISUAL_SPECS = "**/e2e/visual/**/*.spec.ts";
+
 // The QA screenshots must look like the user's phone: pt-BR dates/times and native inputs
 // ("dd/mm/aaaa", "18:00", not "mm/dd/yyyy", "06:00 PM") and the store's clock.
 // `locale` covers Intl/navigator only. Native <input type="date|time"> follow the browser process
@@ -26,8 +33,11 @@ const VISUAL_GLOB = "**/e2e/visual/**";
 // rendered "08:00 AM"; LANG=pt_BR.UTF-8 renders "18:00").
 const VISUAL_LOCALE: Pick<
   PlaywrightTestOptions & PlaywrightWorkerOptions,
-  "locale" | "timezoneId" | "launchOptions"
+  "locale" | "timezoneId" | "launchOptions" | "contextOptions"
 > = {
+  // Still shots: an auto-scrolling rail (nexarena home, 2026-11-30) was caught mid-scroll with
+  // its first card cut. Apps honour `prefers-reduced-motion`; `emulateCoarsePointer` repeats it.
+  contextOptions: { reducedMotion: "reduce" },
   locale: "pt-BR",
   timezoneId: "America/Sao_Paulo",
   launchOptions: {
@@ -36,42 +46,31 @@ const VISUAL_LOCALE: Pick<
   },
 };
 
-export const VISUAL_PROJECTS = [
-  {
-    name: "visual-mobile",
-    testMatch: "**/e2e/visual/**/*.spec.ts",
-    // iPhone 15 (390x844, DPR 3, touch). Real WebKit with VISUAL_WEBKIT=1; the default is Chromium
-    // emulation because on WSL WebKit lets XHRs bypass `page.route`, so mocks never apply.
-    use: {
-      ...devices["iPhone 15"],
-      ...VISUAL_LOCALE,
-      ...(process.env.VISUAL_WEBKIT === "1"
-        ? {}
-        : {
-            defaultBrowserType: "chromium" as const,
-            userAgent: devices["Desktop Chrome"].userAgent,
-          }),
-    },
-  },
+// iPhone 15 (390x844, DPR 3, touch). Real WebKit with VISUAL_WEBKIT=1; the default is Chromium
+// emulation because on WSL WebKit lets XHRs bypass `page.route`, so mocks never apply.
+const PHONE = {
+  ...devices["iPhone 15"],
+  ...VISUAL_LOCALE,
+  ...(process.env.VISUAL_WEBKIT === "1"
+    ? {}
+    : { defaultBrowserType: "chromium" as const, userAgent: devices["Desktop Chrome"].userAgent }),
+};
+const DESKTOP = { ...devices["Desktop Chrome"], ...VISUAL_LOCALE };
+
+type VisualProject = Project<PlaywrightTestOptions, PlaywrightWorkerOptions>;
+
+export const VISUAL_PROJECTS: VisualProject[] = [
+  { name: "visual-mobile", testMatch: VISUAL_SPECS, use: PHONE },
+  // Same phone; the spec paints the largest font size (`data-font-size`) from the project name.
+  { name: "visual-mobile-xl", testMatch: VISUAL_SPECS, use: PHONE },
   {
     name: "visual-tablet",
-    testMatch: "**/e2e/visual/**/*.spec.ts",
-    use: { ...devices["Desktop Chrome"], ...VISUAL_LOCALE, viewport: { width: 820, height: 1180 } },
+    testMatch: VISUAL_SPECS,
+    use: { ...DESKTOP, viewport: { width: 820, height: 1180 } },
   },
   {
     name: "visual-desktop",
-    testMatch: "**/e2e/visual/**/*.spec.ts",
-    use: { ...devices["Desktop Chrome"], ...VISUAL_LOCALE, viewport: { width: 1440, height: 900 } },
+    testMatch: VISUAL_SPECS,
+    use: { ...DESKTOP, viewport: { width: 1440, height: 900 } },
   },
 ];
-
-// Example of the final shape (do not copy literally; merge into the app's config):
-export default defineConfig({
-  // Keep Playwright's per-test artefacts apart: it wipes `outputDir` on every run, which would
-  // delete `test-results/visual/*` screenshots and the report.
-  outputDir: "test-results/.playwright",
-  projects: [
-    // { name: "iphone", testIgnore: VISUAL_GLOB, use: { ...devices["iPhone 15"] } },
-    ...VISUAL_PROJECTS,
-  ],
-});

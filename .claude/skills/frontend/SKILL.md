@@ -29,7 +29,9 @@ standalone e são linkados no roteamento (fim do arquivo).
   lugar (constante no `_authenticated.tsx`). **Largura útil, não viewport:** o wrapper de conteúdo do
   shell é `@container/main`; layout dentro da página responde a ele (`sm:`→`@xl/main:`, `md:`→
   `@2xl/main:`, `lg:`→`@4xl/main:`, `xl:`→`@6xl/main:`), porque com a sidebar aberta o notebook tem só
-  ~700–1100px úteis. Viewport só p/ shell/overlays/trocas mobile canônicas. **Header:** título
+  ~700–1100px úteis. Viewport só p/ shell/overlays/trocas mobile canônicas. `@container` só em caixa
+  real: `display: contents` não carrega container e os `@…:` de baixo caem no `/main` (2026-12-01,
+  skill `tailwind-4-setup` §4). **Header:** título
   `min-w-0`, `h1 truncate`, subtítulo `truncate max-sm:hidden`. **Texto secundário** (descrição de
   card/seção, ajuda) nunca vira altura no celular: `max-sm:hidden` ou 1 linha `truncate`.
   *deep: `references/layouts.tsx`.*
@@ -45,6 +47,13 @@ standalone e são linkados no roteamento (fim do arquivo).
   a visual viewport e leva o dialog pra fora da tela). Overlay bookmarkável (hub de settings, inspector) →
   **deep-link via search param**; 2+ itens de config na sidebar → consolidar no hub (`?settings=<seção>`, padrão em todos os apps menos optimuslar). Confirmação
   destrutiva → **`ConfirmDialog`** central (NUNCA tira inline/accordion/button-swap/`window.confirm`).
+  **Aninhamento:** dialog sobre dialog só hub→ação, nunca 3º nível (2026-11-30). Casos de 2026-12-01:
+  (1) informação de função no detalhe do membro = `RoleInfoPanel` inline no lugar do picker
+  (`references/permissions-display.md`);
+  (2) etapa de um `FormDialog` troca o CORPO do mesmo dialog, nunca desmonta um e monta outro
+  (`references/overlays.md` §Etapa);
+  (3) quick-create "Novo…" do picker DESLIGADO em dialog de nível 2, `emptyText` diz onde cadastrar
+  (`references/entity-picker.md`).
   *deep: `references/overlays.md` + `references/settings-dialog.md` + `references/confirm-dialog.tsx`.*
 - [ ] **3. Grid vs Stack.** Itens paralelos/peers → **grid** responsivo à largura útil
   (`grid-cols-1 @xl/main:grid-cols-2 @4xl/main:grid-cols-3`, ou `auto-fill minmax`; KPI/dinheiro
@@ -143,16 +152,32 @@ standalone e são linkados no roteamento (fim do arquivo).
   `q`/`status`/`sort`/`order` (e `page`, só no modo páginas) na URL (`validateSearch`) — nunca
   `useState`. **Toolbar = UMA linha: busca/filtros/ordenação no canto
   superior ESQUERDO, ações à direita** — nunca ordenação numa 2ª linha embaixo dos botões; filtro é
-  controle de UMA altura (rótulo dentro via `InputGroupAddon`, nunca `<Label>` empilhado); barra de
+  controle de UMA altura (rótulo dentro via `InputGroupAddon`, nunca `<Label>` empilhado; as peças de
+  filtro estão no item 8k); barra de
   filtros de dashboard segue o mesmo desenho (topo à esquerda, acima das abas). Query que falhou ≠
   lista vazia (`ErrorState`, 8i). **Criar/editar = `FormDialog`** aberto da lista; **detalhe = página
-  com abas**. Ação em lote só quando existir: `useListSelection` + `BulkActionsMenu` no toolbar
-  (nunca barra solta). Backend: gate `database` (→ `list-pagination.md`). *deep:
+  com abas**; lista longa e filtrável DENTRO de um detalhe = dialog próprio com os filtros só lá
+  (estado na URL, voltar fecha). **Ação em lote = `SelectionBar` (2026-12-01), só quando existir:**
+  `useListSelection` na tela + `DataList.selection` + `<SelectionBar>` (`ui/selection-bar.tsx`).
+  Marcou 1 → a barra brota no rodapé da coluna de conteúdo com ✕, contagem, "Selecionar todos os N"
+  (só depois de marcar 1) e as ações (até 2 botões na barra estreita, até 4 na larga; o resto em
+  "Mais (N)" → Dialog com a lista completa, que fecha antes de rodar a ação). NUNCA botão "Ações"
+  no toolbar, item de seleção/lote no ⋮ ou em `mobileActions`, barra entre toolbar e lista, barra
+  própria, "Selecionar todos" flutuante antes de marcar 1 (checkbox de cabeçalho da lista/grupo
+  pode). Não é lote: multi-escolha dentro de form/picker/dialog (`// selection-ok: <motivo>`) e
+  checkbox que persiste dado. Alcance da ação no RÓTULO ("Liquidar 3"); `description` = linha do
+  "Mais" + `title` do botão + o motivo quando `disabled`. **Piso da barra (pedido do usuário
+  2026-12-01):** entidade com excluir/editar de 1 item ganha Excluir e Editar em lote, com a mesma
+  permissão da ação, as mesmas travas e a mesma confirmação; Editar só de atributo compartilhado,
+  Excluir por último (`list-screen.md` § "Excluir e Editar em lote"). Casos de borda (elegível ≠ marcado, ação que vale sem seleção,
+  permissão) em `list-screen.md` § "Seleção em lote".
+  Rota `<tela>-selected` no QA visual. Ao tocar a tela, aplique a **limpeza visual**
+  (`list-screen.md` § "Limpeza visual"). Backend: gate `database` (→ `list-pagination.md`). *deep:
   `references/list-screen.md` + `references/data-list.tsx` + `references/list-toolbar.tsx` +
   `references/list-options.tsx` + `references/list-pagination.tsx` +
   `references/use-collection-list.ts` + `references/use-infinite-list.ts` +
   `references/use-paged-list.ts` + `references/use-recently-opened.ts` + `references/list-page.ts` +
-  `references/bulk-actions-menu.tsx` + `references/use-list-selection.ts` +
+  `references/selection-bar.tsx` + `references/use-list-selection.ts` +
   `references/use-select-all-matching.ts` (canônicos).*
 - [ ] **8g. Abas que não cabem — cheio → compacto → `Select`, nunca 2ª linha.** `Tabs` é
   `@container/tabs`; `TabsList` (`min-h-8`, `flex-nowrap`, triggers `flex-none`) com 3+ triggers
@@ -216,7 +241,41 @@ standalone e são linkados no roteamento (fim do arquivo).
   linha, `DocSignatures` no `footer`) + primitivos `DocSection/DocItem/DocFacts/DocTable/DocFieldGrid/
   DocTotals/DocPhotoGrid` (dados por props tipadas; kit em `components/print/` de kailos/promoservice) + `PrintableDocumentDialog` (`components/print/`) (prévia + "Imprimir / salvar PDF"). Zero lib de PDF
   no cliente; **NUNCA** `body * { visibility: hidden }`, `<iframe>`/`window.open` com HTML à mão,
-  fonte variável na folha. *deep: `references/printing.md`.*
+  fonte variável na folha. Prévia no celular: a caixa da prévia rola de lado (`min-w-0 overflow-x-auto`)
+  e o botão de imprimir fica sempre na tela. *deep: `references/printing.md`.*
+- [ ] **8k. Filtros — peça sem escolha, nunca montagem à mão** (relato do usuário 2026-11-30, kailos
+  no celular de 390px: chips de motivo em 5 linhas tortas no Bolsão; dialog de filtros de
+  Solicitações com as peças do desktop soltas e um 2º dialog por cima). Quatro peças, em
+  `ui/toolbar-filters.tsx`, `ui/list-toolbar.tsx` e `ui/filter-chips.tsx`:
+  - **Todo filtro do `ListToolbar` vai dentro de `<ToolbarFilter label="…">`** (Select, picker,
+    input, par de–até). Na linha: controle de UMA altura, nome dentro do controle. No dialog
+    "Filtros" e no popover "Mais filtros": rótulo em cima + controle na largura toda. A troca é CSS
+    da peça; o call site não escreve `w-full`, `<Label>` nem `div` de largura em volta.
+  - **Booleano ("Paradas", "Só atrasados") → `ToolbarToggleFilter`**: `Toggle` na linha, linha com
+    `Switch` no dialog. PROIBIDO `Button` com `aria-pressed` trocando `variant`. (É a exceção ao 8a:
+    filtro efêmero de lista não é configuração; fora do toolbar segue `ToggleCard`.)
+  - **Filtro secundário (3º em diante, faixas, vendedor) → prop `advancedFilters`** (+
+    `advancedFilterCount`): botão "Mais filtros" com Popover na linha; seção recolhível DENTRO do
+    mesmo dialog no recolhido. **NUNCA dialog de filtro sobre dialog de filtro**, nem sobre o dialog que hospeda a lista: `ListToolbar`
+    dentro de um dialog desdobra os filtros numa seção no lugar (a peça detecta sozinha).
+  - **Escolha única com contagem (motivo, etapa, situação) → `FilterChips`**: grade de chips de
+    largura igual em até 2 linhas quando cabe; UM `Select` de largura total ("Motivo: Todos
+    (1.211)") quando estreito ou com mais de 12 opções. PROIBIDO `flex flex-wrap` de botões-chip
+    com largura de conteúdo e rolagem horizontal de chips.
+
+  Toolbar recolhido sem CTA primário: o botão "Filtros" ocupa a largura livre com rótulo + contagem
+  (a peça decide, nada a fazer no call site). *deep: `references/list-screen.md` §Contrato de
+  filtros + `references/toolbar-filters.tsx` + `references/list-toolbar.tsx` + `references/filter-chips.tsx`
+  (canônicos, com teste).*
+- [ ] **8l. Grade densa / mapa de calor → `HeatmapGrid`** (`ui/heatmap-grid.tsx`; mesmo relato de
+  2026-11-30: células `h-6 w-6` × 24 colunas dentro de `flex justify-center overflow-x-auto`
+  cortavam Dom/Seg sem rolagem que alcançasse). Matriz linhas × colunas = grade FLUIDA
+  (`auto` + N × `minmax(0,1fr)`, célula `aspect-square`), rótulo de coluna a cada 3 quando
+  estreito, cor por token (`tone`), leitura do valor numa linha abaixo (pico por padrão, célula
+  tocada) em vez de tooltip por célula. PROIBIDO: célula em px fixo · `overflow-x-auto` em grade ·
+  centralizar conteúdo que pode estourar (`justify-center` corta o lado esquerdo) · cor crua
+  (`rgba(...)`). *deep: `references/heatmap-grid.tsx` (canônico) + `references/grid-vs-stack.md`
+  §Grade densa.*
 - [ ] **9. Barra estética mínima.** Sem cara genérica de IA (nada de gradiente roxo + Inter + layout
   template); hierarquia/contraste/espaçamento; respeitar a identidade do projeto. *deep:
   `references/design-bar.md` (+ skill `ui-ux-pro-max` p/ paleta/fonte/estilo).*
@@ -240,6 +299,23 @@ standalone e são linkados no roteamento (fim do arquivo).
   (`h-dvh` no `SidebarInset`, nunca `100vh - 3rem`): app novo herda, não reescreve. **Atualização pós-deploy obrigatória** (`version.json` no-store + watcher + `UpdateBanner`; exceção ao
   "nunca `location.reload()`" só p/ trocar bundle): `references/pwa-mobile.md` §8. *deep: `references/pwa-mobile.md` §6
   + `references/install-prompt.ts`/`pwa-platform.ts`/`install-app-button.tsx` (canônicos).*
+- [ ] **10b. Alinhamento na linha e botões irmãos no celular** (pedido do usuário 2026-11-30,
+  prints do Marcelo: Pendências/Preparação — rótulo colado no topo ao lado de um botão mais alto e
+  três botões com três larguras). Quatro regras, as duas primeiras são falha dura do `qa:visual`:
+  - **Rótulo + controle na mesma linha = mesmo eixo vertical** (`items-center`). Valor que quebra em
+    várias linhas (chips): o rótulo ganha a altura de UMA linha do controle (`flex h-9 items-center`)
+    e alinha com a 1ª. PROIBIDO `items-start` + `pt-*` "no olho". O card do `DataList` já faz; linha
+    feita à mão marca `data-slot="label-row"` / `label-row-label` / `label-row-value` para ser medida.
+  - **Botões irmãos no celular têm a MESMA largura e altura → `ActionRow`** (`ui/action-row.tsx`):
+    `<ActionRow primary={<Button>…</Button>}>{secundárias}</ActionRow>`; cada filho é o próprio botão.
+  - **NUNCA `flex flex-wrap` de botões com largura de conteúdo** (cada rótulo vira uma largura e a
+    quebra é aleatória). **Vale para chips** (2026-11-30): chip de filtro é `FilterChips` (item
+    8k), largura igual em grade; chip de largura de conteúdo só em tag/badge que não é controle.
+  - **No máximo 2 botões por linha no celular**; a principal (ou a ímpar que sobra) ocupa a linha
+    inteira; mais de 3 ações → as secundárias vão para um menu ⋮. A toolbar de lista continua sendo
+    `ListToolbar` (`mobileActions`), não `ActionRow`.
+
+  *deep: `references/grid-vs-stack.md` §Alinhamento + `references/action-row.tsx` (canônico).*
 - [ ] **11. PADRÃO vs IDENTIDADE.** Padroniza (cross-projeto): layout, larguras (1440), enquadramento,
   overlays, grid-vs-stack, mobile-first, `react-icons`, `html { font-size: 17px }`. **NÃO** padroniza
   (por-projeto): font-**family**, **cores**, **estilo shadcn** (baseColor/new-york etc.). Nunca
@@ -258,7 +334,9 @@ standalone e são linkados no roteamento (fim do arquivo).
     `bun run qa:visual` (390 iPhone, 820, 1440; WebKit real com `VISUAL_WEBKIT=1`);
   - **olhe cada screenshot** e corrija até as checagens e a passada visual ficarem limpas.
 
-  Entregar tela grande sem QA visual = não entregue. *deep: `references/visual-qa.md`.*
+  Entregar tela grande sem QA visual = não entregue. Aviso novo fora de
+  `e2e/visual/warnings-baseline.json` também reprova; rodada completa só na varredura da frota e
+  em cada onda da stack (2026-11-30). *deep: `references/visual-qa.md`.*
 
 ### Ícones
 `react-icons` para ícones de app — import nomeado por set p/ tree-shake (`import { LuSearch } from
@@ -286,6 +364,7 @@ inteiro — inventário por `rg`, punch-list, receitas de fix, ordem e verifica�
 | Cena 3D / shader / R3F                                          | `threejs-r3f-patterns`         |
 | Montar casca de app autenticada (sidebar/auth/rotas/org-selector/notificações/push) ou landing | `app-scaffold`                 |
 | "Fica lento depois de X min" / "preciso dar F5" / memória cresce | `frontend-performance-audit`   |
+| Onda da stack (subir versão de React/TanStack/Tailwind/shadcn na frota) | `references/stack-upgrade.md` |
 
 ## Telas canônicas — abra a reference ANTES de desenhar
 
@@ -313,7 +392,8 @@ Padronizadas em 2026-10-01 (código canônico = kailos, salvo onde indicado). N�
 ## Verificação pré-merge
 
 Confirme cada item do Modo 1 satisfeito + `tsgo --noEmit` e build do projeto verdes. Seção nova
-grande: `bun run qa:visual` limpo e os screenshots de 390/820/1440 olhados (item 12).
+grande: `bun run qa:visual` limpo e os screenshots de 390/820/1440 olhados (item 12). Mexeu em
+linha rótulo + controle ou em grupo de botões: rode o `qa:visual` da rota (item 10b é medido lá).
 
 ---
 
@@ -323,7 +403,9 @@ grande: `bun run qa:visual` limpo e os screenshots de 390/820/1440 olhados (item
   em 3 larguras com o harness `frontend/e2e/visual/` (`bun run qa:visual`, checagens automáticas +
   olhar os PNGs + loop de correção), modo LIVE opcional, gotchas.
 - `references/layouts.tsx` — `SidebarShell` (flag `fullBleed`) + `SidebarLayout` (1440) + `SidebarChatLayout` (full-bleed).
-- `references/grid-vs-stack.md` — heurística peers→grid / sequencial→stack, com exemplos.
+- `references/grid-vs-stack.md` — heurística peers→grid / sequencial→stack, com exemplos; §Alinhamento:
+  rótulo + controle no mesmo eixo e botões irmãos iguais no celular (`references/action-row.tsx`,
+  `ActionRow`; checagens `label-control-misaligned`/`action-row-uneven`/`uneven-wrapped-buttons`).
 - `references/overlays.md` — Dialog vs Sheet vs Drawer, tamanhos, geometria à prova de viewport na
   base do `DialogContent` (por que `max-h` + um único `overflow-y-auto` contêm os dois eixos),
   deep-link via search param, anti-padrões.
@@ -341,9 +423,15 @@ grande: `bun run qa:visual` limpo e os screenshots de 390/820/1440 olhados (item
   (tabela↔card por role de coluna, modo por tela — rolagem contínua default, páginas no ⋮ —, totais
   no topo, "Abertos recentemente", busca/filtro/ordenação na URL, prefixo de query key que mantém a
   invalidação, scroll sem `IntersectionObserver`; mata `<Table>` sem card no mobile e `limit: 500`). Filtro de
-  status com contagem por opção (`…/status-counts`) e ações em lote no menu `Ações` do toolbar
-  (`references/bulk-actions-menu.tsx` + `references/use-list-selection.ts`; "Selecionar todos os N
-  da lista" = `references/use-select-all-matching.ts`).
+  status com contagem por opção (`…/status-counts`) e ações em lote na `SelectionBar` do rodapé
+  (`references/selection-bar.tsx` + `references/use-list-selection.ts`; "Selecionar todos os N"
+  = `references/use-select-all-matching.ts`; trava `references/selection-guard.test.ts`).
+- `references/toolbar-filters.tsx` — `ToolbarFilter`, `ToolbarToggleFilter` e as duas formas de
+  "Mais filtros" (Popover / seção do dialog); testado em `list-toolbar.test.tsx`.
+- `references/filter-chips.tsx` (+ test) — `FilterChips`: escolha única com contagem; grade de
+  chips iguais (`ToggleGroup`) ↔ `Select`, pela largura do próprio componente e pelo nº de opções.
+- `references/heatmap-grid.tsx` (+ test) — `HeatmapGrid`: matriz fluida dia × hora (ou qualquer
+  linhas × colunas), sem px fixo nem rolagem lateral.
 - `references/agent-instructions.md` — config do agente de IA do tenant (Markdown único montado no
   ChatGPT por botão com pré-prompt do domínio, colado e mostrado renderizado + prévia; o que a
   plataforma injeta em runtime fica FORA do texto; versões com restaurar; tools como colunas de

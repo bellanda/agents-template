@@ -95,6 +95,28 @@ Cliente"), sem extensão. O dialog troca o título só durante a impressão, tir
 proibidos em nome de arquivo e restaura no `afterprint` (o `window.print()` não bloqueia no Safari
 mobile). Botão que monta o `PrintSheet` fora do dialog: mesma troca de título.
 
+**Prévia no celular — a folha rola de lado, o botão nunca sai da tela** (kailos 2026-11-30, portado
+para nexarena; promoservice não tem prévia, então não se aplica). A folha mantém a geometria A4 e
+tabela não encolhe abaixo do conteúdo: a 390 px as grades de campos (`DocFieldGrid`) alargavam o
+dialog e empurravam "Imprimir / salvar PDF" para fora (`qa:visual`, check
+`dialog-footer-off-screen`). Três peças, as três obrigatórias:
+
+1. **A caixa da prévia é quem rola na horizontal:** `min-w-0 overflow-x-auto overscroll-x-contain`
+   no wrapper `bg-muted/40`, com `data-scroll-x="prévia da folha A4 (a folha não encolhe)"` (faixa
+   intencional declarada ao `qa:visual`). O `min-w-0` é o que impede o item de grid/flex de crescer com o
+   conteúdo; sem ele o `overflow` não tem efeito e o dialog inteiro alarga.
+2. **Botão sempre alcançável:** rodapé `sticky bottom-0 bg-background` (kailos, dialog rola
+   inteiro) ou dialog `flex flex-col overflow-hidden` com a prévia `min-h-0 flex-1 overflow-auto` e
+   rodapé `shrink-0` (nexarena, só a prévia rola). Qualquer um serve; nunca rodapé no fim do fluxo
+   de uma folha mais alta que a tela.
+3. **`PREVIEW_NARROW_RULES` em `print-style.ts`:** `@media (max-width: 40rem)` troca `.doc-fields`
+   para `table-layout: auto` SÓ no `#print-sheet-preview`. Com `fixed`, valor sem quebra
+   ("R$ 1.234.568") vazava por cima da célula vizinha numa prévia de ~300 px. O papel
+   (`PRINT_STYLE`) e a prévia larga continuam `fixed`: a regra entra só em `PREVIEW_STYLE`.
+
+Nunca resolva com `zoom`/`transform: scale` na folha nem com CSS diferente para o papel: prévia e
+PDF têm de ser a mesma folha.
+
 ## Rota pública por token (link do cliente)
 
 `/orcamento/$token`, `/acompanhar/$token`, `/checklist/$token`, `/nota/$token`: rota **fora da casca**,
@@ -129,4 +151,6 @@ branco. Backend de token: gate `auth`/`integrations` conforme o caso.
   inline no corpo do documento (prévia e papel divergem).
 - **NUNCA** fonte variável ou fonte do tema do app na folha; **NUNCA** cor de tema/`dark:` no papel.
 - **NUNCA** `<table>` cru no template — `DocTable`/`DocFacts`/`DocFieldGrid`.
+- **NUNCA** deixar a prévia alargar o dialog no celular (wrapper sem `min-w-0 overflow-x-auto`) nem
+  rodapé de impressão que rola para fora da tela.
 - **NUNCA** duplicar o componente da folha para o link público — subconjunto estrutural compartilhado.

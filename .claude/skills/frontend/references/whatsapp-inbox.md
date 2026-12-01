@@ -140,23 +140,82 @@ existir (a resposta do envio ainda não voltou). Três regras, no backend:
 Canônico: kailos `whatsapp_message_repository.apply_status` + `cache.stash_unmatched_status`/
 `pop_stashed_status` + teste `tests/whatsapp/test_message_status_ticks.py`.
 
+## Cabeçalho da lista = UMA linha (kailos + emporion, 2026-11-30)
+
+O topo antigo (faixa "N perguntas" + título + seletor de dono + busca + chips Minhas/Sem dono/Não
+lidas + selects de campanha/resposta) comia ~40% do celular. Padrão: **`InboxFilterBar`**
+(`references/whatsapp-inbox-filters.tsx`, copiada byte a byte para `components/whatsapp/InboxFilterBar.tsx`).
+
+- **Linha única:** `[busca] [Filtros ⓝ] [slot extra ⓝ]` (kailos: botão "Perguntas" do CRM com badge).
+  Sem título "Conversas" (o header da página já diz WhatsApp); a dica de atalhos vai no `title` da busca.
+- **Chips:** só com filtro aplicado, uma linha rolável de chips removíveis ("Paulo César ×", "Não lidas ×",
+  "Campanha X ×"). Remover = navegar com aquela chave limpa.
+- **Dialog (`FormDialog` sm, Limpar/Aplicar):** dono (lista pesquisável inline, nunca popover aninhado),
+  "Não lidas" e campanha + resposta. O rascunho vive no wrapper do app; Aplicar grava na URL.
+- **Estado continua na URL** (`validateSearch`); contagem e chips são derivados dela, sem estado paralelo.
+- Apresentacional e agnóstico: cada app monta seus chips/rascunho (o `ChatSidebar` diverge). `InboxBadgeButton`
+  (ícone + badge, mesmo desenho do filtro do `ListToolbar`) é exportado para o slot extra.
+- **Kailos "Perguntas":** `CrmTopStrip` virou o botão com badge (escalação + perguntas pendentes) que abre
+  um Dialog com as listas; `?crmq=` abre o dialog e destaca a pergunta; o `OnboardingBalloon` ancora no botão.
+  Some quando não há escalação nem pergunta. `?crmq=` é de uso único: fechar o dialog limpa o param
+  (senão todo F5 reabre) e `handleSelect` não o carrega para a conversa. Escalação não aberta = pontinho
+  (`isNew`) no botão. Botões de resposta da pergunta = `ActionRow` (>3 opções: 2 + ⋮).
+- Mesmo layout no celular e no desktop; nexarena já é 1 linha e não muda.
+
+### Filtros do inbox: onde mora cada um (padrões de tela 2026-12-01)
+
+| Filtro | Onde | URL |
+| ------ | ---- | --- |
+| Busca | prop `search` da barra (o `ChatSearchInput` do app), sempre visível | param de busca do app |
+| Dono (Minhas / Sem dono / atendente) | `children` do dialog, 1º bloco | `scope`, `userId` |
+| Não lidas | `children` do dialog | param do app |
+| Campanha + Resposta | `children` do dialog (`ConversationCampaignFilter`, só com a permissão) | `campaign`, `reply` |
+
+`InboxFilterBar` só desenha barra, chips e a casca do dialog; os controles são `children` do wrapper
+do app (não existem como props). Regras dos controles:
+
+- **A lista de dono é um radiogroup de verdade:** contêiner `role="radiogroup"` com nome acessível,
+  cada opção `role="radio"` + `aria-checked`, **roving tabIndex** (uma única parada de Tab, na
+  opção marcada) e setas ↑/↓ (←/→) que movem o foco E selecionam. Lista de botões soltos com N
+  paradas de Tab é achado.
+- **Vazio com filtro nomeia o filtro:** lista de conversas vazia por causa de um filtro mostra
+  "Nenhuma conversa de <dono>" (ou o filtro ativo equivalente) + ação "Limpar filtro"; o vazio
+  genérico ("Nenhuma conversa") só sem filtro aplicado (`feedback-states.md`).
+- **Cor só por token:** `var(--wa-*)` ou semântico shadcn nos controles, chips e vazio; nunca
+  `text-white`/cor crua (§Tema).
+
 ## Filtro da caixa lembrado por loja (kailos, 2026-10-09)
 
 O escopo/atendente escolhido (`scope`, `userId`) é salvo em localStorage **por org** e aplicado no
 `beforeLoad` da rota quando a URL chega sem filtro (a URL segue sendo a fonte de verdade; o lembrete
 só preenche o vazio). Canônico: `lib/whatsapp/chat-filter-preference.ts`. O helper de teste de
-route-guards precisa passar `search` ao `beforeLoad`.
+route-guards precisa passar `search` ao `beforeLoad`. Só grave a preferência quando o DONO mudou
+(2026-11-30): tirar o chip de campanha de um link `?scope=all&campaign=…` não pode virar "Todas" para sempre.
 
 ## Filtro por campanha e por resposta (kailos 33f6758 + emporion, 2026-10-30)
 
-Pedido do usuário: navegar as conversas de uma campanha. `ConversationCampaignFilter` no topo da
-lista, só para quem tem a permissão de campanha (o backend devolve 403 sem ela): "Campanha" (todas +
+Pedido do usuário: navegar as conversas de uma campanha. `ConversationCampaignFilter` dentro do dialog
+de Filtros (desde 2026-11-30; antes ficava no topo da lista), só para quem tem a permissão de campanha (o backend devolve 403 sem ela): "Campanha" (todas +
 as 100 mais recentes) e, com uma escolhida, "Resposta" (cada botão do template / "Sem resposta" =
 `__none__`). Mora na URL (`campaign`, `reply`) para o "Ver conversas" do detalhe da campanha abrir a
-caixa já filtrada; trocar a campanha zera a resposta. Duas colunas numa linha só, celular incluído.
+caixa já filtrada; trocar a campanha zera a resposta. Um campo por linha, largura toda, sob a legenda "Campanha" (no dialog de Filtros todo filtro ocupa a largura do corpo; as "duas colunas numa linha" de 2026-10-30 eram do topo da lista e saíram em 2026-12-01); o filtro aplicado aparece como chip "Campanha X ×" (e "Resposta ×").
 Backend: `GET /whatsapp/conversations?campaign_id=&campaign_reply=` (`campaign_reply` sem
 `campaign_id` = 400; campanha de outra org = lista vazia). Comportamento por botão: gate
 `integrations` → `whatsapp-campaigns.md` §3b.
+
+## Conversa que mudou de dono = estado, nunca erro (kailos, 2026-11-27)
+
+Com rodízio a conversa troca de vendedor a cada poucos minutos; quem ainda a tinha aberta (ou chegou
+por notificação/recentes) tomava 403 "Você não tem acesso às conversas deste contato" em mensagens,
+histórico, ligações e atendimento (Promocar: 23 toasts em 14 dias). Agora:
+- backend responde 403 com `code` `conversation_not_yours` + `details.assigned_user_name`
+  (`ForbiddenWithCodeError`) e `attendance_not_yours` no atendimento do CRM;
+- `lib/api/conversation-access-errors.ts` converte EXATAMENTE esses códigos em dado neutro
+  (`noAccess`) nos hooks de mensagens/histórico/ligações/atendimento; as queries dependentes só rodam
+  depois que as mensagens responderam sem `noAccess`;
+- `ChatWindow` mostra "Esta conversa passou para {nome}" (neutro em gênero), sem composer, com voltar
+  no celular; corrida no envio vira aviso informativo e a `MutationCache` só pula esse código;
+- qualquer OUTRO 403 continua no toast global (regra "403 em leitura = gate esquecido").
 
 ## EventCard e contador do rodízio (kailos, 2026-10-09)
 
@@ -265,9 +324,14 @@ atrás de `ConfirmDialog` (a IA volta a responder o cliente). Invalida conversa 
   Contato. Cada opção tem seu `<input>` escondido FORA do popover e o `.click()` roda síncrono no gesto.
 - **Anexo grande e tetos da Meta** (2026-11-16, vídeo de 38 MB do iPhone tomava 413): o envio vai por
   `client.upload` (progresso), e arquivo > 8 MiB sobe em chunks (`file-upload.md` § Arquivo grande).
-  **Vídeo** > 8 MiB: sessão → `POST /whatsapp/media/prepare` (converte em background para H.264 ≤ 16 MB,
-  bitrate pela duração; > ~5 min recusa antes) → consultar a sessão a cada 2 s → enviar com
-  `file_upload_id`; a bolha otimista mostra "Enviando N%" e depois "Convertendo vídeo…". Tetos no anexo
+  **Vídeo** > 8 MiB: sessão → `POST /whatsapp/media/prepare` com `send {contact_id, client_id, caption,
+  org_id}` (converte em background para H.264 ≤ 16 MB, bitrate pela duração; > ~5 min recusa antes) e
+  **o SERVIDOR envia** ao terminar (kailos 2026-11-27: o PWA do iPhone recarregou nos ~49 s da conversão
+  e o envio, que era do navegador, nunca saiu). O envio reconfere permissão + dono da conversa, passa
+  por `run_idempotent` com o MESMO escopo/chave do POST normal (`whatsapp.send:{contact}` + `client_id`)
+  e a falha vira mensagem `failed` visível (`outbound_send_failure.py`) com "Reenviar" pela sessão
+  guardada; o cliente não consulta a sessão. A bolha otimista mostra "Enviando N%" e depois
+  "Convertendo vídeo…" e é trocada pela mensagem do servidor (mesmo `client_id`) via SSE/refetch. Tetos no anexo
   (fail-fast no `Composer`): imagem 20 MB (o servidor recomprime para JPEG ≤ 5 MB da Meta), vídeo 500 MB,
   documento 100 MB (Meta), áudio 16 MB (Meta).
 - **Mural/álbum** (`77a7373`, `8227a74`): seleção múltipla → faixa de miniaturas, legenda na primeira,

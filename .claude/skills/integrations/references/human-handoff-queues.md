@@ -277,6 +277,10 @@ Invariantes (o bug clássico deste recurso é timer órfão / loop):
   buscado como modelo antes de virar motor/preço (Luziel: "carro 1.30" virou lista de R$ 130 mil).
 - **Áudio de voz < 1,5 s** gravado no inbox não é enviado (toque sem querer chegou como áudio de
   0,22 s ao cliente): `MIN_VOICE_NOTE_MS` + `isVoiceNoteTooShort` em `useVoiceRecorder`, toast pt-BR.
+- **Gravação vazia nunca sai** (kailos 2026-11-26: o iPhone entregou 0 byte 5 vezes, ffmpeg
+  "Invalid data found", HTTP 500 a cada reenvio): `fileFromChunks` devolve `null` sem bytes e o
+  envio falha com `EMPTY_RECORDING_MESSAGE`; no backend `transcode_recording_or_reject` responde
+  400 "Grave de novo" para vazio ou ilegível e loga tamanho + 16 bytes iniciais, nunca o áudio.
 
 Canônico: kailos `services/portals/whatsapp/{agent_followup*,seller_reengage}.py`.
 

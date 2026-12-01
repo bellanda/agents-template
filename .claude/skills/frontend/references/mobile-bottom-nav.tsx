@@ -46,8 +46,11 @@ function isTextEntry(element: EventTarget | null): boolean {
   return element instanceof HTMLInputElement && !NON_TEXT_INPUT_TYPES.has(element.type);
 }
 
-/** True while a text field has focus on a touch device: the soft keyboard is (about to be) open. */
-function useSoftKeyboardOpen(): boolean {
+/**
+ * True while a text field has focus on a touch device: the soft keyboard is (about to be) open.
+ * Exported for the other bar that owns the bottom edge (`SelectionBar`), so both hide together.
+ */
+export function useSoftKeyboardOpen(): boolean {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const isCoarse = () => window.matchMedia("(pointer: coarse)").matches;

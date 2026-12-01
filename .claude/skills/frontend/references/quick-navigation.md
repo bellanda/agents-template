@@ -21,7 +21,7 @@ permissões, endpoints, ícones) fica FORA do widget.
 
 - **Montagem:** `CommandPaletteProvider` envolve a casca autenticada inteira (dono do atalho global,
   que funciona com foco em campo também); `<CommandPalette useGroups={useXPaletteGroups} />` uma vez;
-  `<CommandPaletteTrigger />` no header (≥ sm: botão "Buscar… Ctrl K"/"⌘ K"; celular: ícone `size-9`).
+  `<CommandPaletteTrigger />` no header (≥ lg: botão "Buscar… Ctrl K"/"⌘ K"; celular e tablet: ícone `size-9`; o corte é `lg` porque a 820 px com letra grande o campo `w-44` estourava o header, auditoria 2026-11-30).
 - **`useGroups` é UM hook estável** passado como prop: o widget o chama a cada render da paleta
   aberta, então a contagem de hooks nunca varia. O corpo só monta com o dialog aberto: query e
   fontes zeram ao fechar, e nada é buscado com ela fechada.
@@ -72,11 +72,18 @@ Em `index.css`:
 }
 ```
 
-- `<main>` da casca: `pb-[max(env(safe-area-inset-bottom),var(--bottom-nav-h))]`.
+- `<main>` da casca: `pb-[calc(max(env(safe-area-inset-bottom),var(--bottom-nav-h))+var(--selection-bar-h))]`.
 - Todo elemento fixo embaixo sobe acima da barra: `bottom-[var(--bottom-nav-h)]` e o padding de
-  safe-area dele com `var(--app-safe-bottom)`. Kailos: `UpdateBanner`, `BatchSelectionBar` e o
-  toaster (`offset`/`mobileOffset` do sonner com `calc(var(--app-safe-bottom) + var(--bottom-nav-h)
-  + 1rem)`).
+  safe-area dele com `var(--app-safe-bottom)`: `UpdateBanner` e o toaster (`offset`/`mobileOffset`
+  do sonner com `calc(var(--app-safe-bottom) + var(--bottom-nav-h) + var(--selection-bar-h) +
+  1rem)`).
+- **Convivência com a `SelectionBar` (seleção em lote, 2026-12-01):** as duas barras ficam na tela
+  juntas, a de seleção ACIMA da de atalhos (ela lê `--bottom-nav-h` sozinha) e as duas somem com o
+  teclado aberto (`useSoftKeyboardOpen`, exportado de `ui/mobile-bottom-nav.tsx`). A barra de
+  seleção publica `--selection-bar-h` (`:root:has([data-selection-bar])`), que o `<main>` soma ao
+  padding de baixo: `pb-[calc(max(env(safe-area-inset-bottom),var(--bottom-nav-h))+var(--selection-bar-h))]`.
+  Barra de seleção feita à mão (`fixed bottom-[var(--bottom-nav-h)]`) é PROIBIDA: cobria a
+  coluna da sidebar e só existia no celular. Ver `list-screen.md` § "Seleção em lote".
 - O widget só renderiza `data-mobile-bottom-nav` quando aparece: escondido = variáveis em 0.
 - **Barra grudada no rodapé (`sticky bottom-0`: salvar, fechar mês, ações do painel):**
   - numa PÁGINA (dentro do `<main>`) usa `bottom-[var(--bottom-nav-h)]`, senão gruda atrás da barra no
@@ -89,6 +96,20 @@ Em `index.css`:
 
 À vista: sino + **busca** + recarregar (standalone) + ⋮. A linha não quebra (guarda `header-wraps`
 do QA visual). A busca é o `CommandPaletteTrigger`, que no celular é só o ícone.
+
+## 5b. Qual item fica "ativo" (sidebar, barra inferior, Ctrl+K) — UMA regra
+
+Relato do usuário em 2026-11-30 (kailos): em Solicitações (rota `crm/pedidos`) a linha "CRM" acendia
+junto. A regra mora em `lib/navigation/nav-items.ts` (`isOnNavPath`, `isPathOwnedByMoreSpecificItem`,
+usadas por `isNavItemActive`) e as três peças leem dela; nunca `pathname.startsWith(prefix)` na tela.
+
+1. **Prefixo por segmento:** casa `prefix` ou `prefix/…`, nunca `prefixX` (`/crm` não casa `/crm-x`).
+2. **O item MAIS ESPECÍFICO é dono do caminho.** Exceção: quando o mais específico é filho do próprio
+   item (`parent === item.id`), o pai continua aceso nos subitens.
+3. **Linha de grupo/accordion** (kailos `components/sidebar/crm-nav.tsx`) acende só nos caminhos dos
+   SEUS subitens, nunca no prefixo cru do grupo (`/crm`).
+
+Testes: kailos `lib/navigation/__tests__/nav-items.test.ts`; `nav-active.test.ts` nos outros 5 apps.
 
 ## 6. Testes e QA
 

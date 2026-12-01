@@ -121,6 +121,8 @@ Largura útil ≠ viewport: com a sidebar aberta (~256px) um notebook de 1024–
 
 Sintaxe (Tailwind 4.3): `@container/<nome>` (pai), `@xl/main:` (min-width do container nomeado), `@max-[38rem]/tabs:` (largura < 38rem), `@[12rem]:` (valor arbitrário). Sem nome = container mais próximo. Container com `inline-size` não deixa o filho definir a largura: o pai precisa de `w-full`/`min-w-0`/`flex-1`.
 
+**`display: contents` nunca carrega `@container`** (padrões de tela 2026-12-01): `contents` não gera caixa, então o `container-type` nele não tem efeito e todo `@sm:`/`@xl:` abaixo cai no container real mais próximo (quase sempre `@container/main`) — o layout passa a seguir a largura da PÁGINA, em silêncio. Ponha `@container` numa caixa real (`block`, `grid`, `flex`) ou tire o `contents`. Incidente: header do `ModalityCard` do nexarena (`contents` + `@container`), os botões nunca recolhiam no card estreito. O `qa:visual` avisa com `contents-container`.
+
 ## 5. Mobile-first é obrigatório
 
 Base styles para mobile (sem prefix), scale up com `sm:` → `md:` → `lg:` → `xl:` → `2xl:`.
@@ -252,5 +254,6 @@ Se o projeto é v3 e você quer migrar para v4:
 - **NUNCA** raw colors em componente (`bg-blue-500`, `text-zinc-900`) — sempre semantic shadcn.
 - **NUNCA** estilo base desktop-first que o mobile precisa desfazer — base = mobile, scale up com prefixos. `max-md:`/`max-sm:` só para esconder a cópia desktop numa troca canônica (`md:hidden` + `max-md:hidden`, `max-sm:hidden` em texto secundário).
 - **NUNCA** viewport breakpoint (`md:`/`lg:`) em grid/flex de página ou componente reusável — use `@container` (`@…/main:` na página). Viewport só p/ shell, overlays e trocas mobile canônicas.
+- **NUNCA** `@container` em elemento `contents` (inclusive `@…:contents` condicional) — sem caixa não há container (§4).
 - **NUNCA** HSL/HEX para tokens novos — use OKLCH (browser support ok desde 2023).
 - **NUNCA** plugin via `tailwind.config.ts > plugins:` em v4 — use `@plugin "..."` em CSS.

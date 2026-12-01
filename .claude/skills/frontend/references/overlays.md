@@ -73,6 +73,20 @@ também o `onSubmit` do form de fora e salvava o evento inteiro. Teste de regres
 `cn`/tailwind-merge **não** deduplica variantes diferentes — um `lg:max-w-2xl` solto perde toda a faixa
 de 640 a 1024px pro `sm:` da base. Foi bug real desta reference antes do `FormDialog` existir.
 
+### Etapa = troca o CORPO do mesmo dialog (padrões de tela 2026-12-01)
+
+Um passo dentro de um `FormDialog` (sub-formulário, detalhe, confirmação rica) renderiza no MESMO
+`FormDialog`: mudam `title`/`description`/corpo/`footer`, o dialog continua montado. **Nunca**
+desmontar um dialog para montar outro, nem abrir o passo por cima.
+
+- Exemplo canônico: a etapa "Ausência" do editor de equipe (`queues-editor.md`) — "Voltar" retorna
+  ao editor e o foco vai para o botão "Ausência" daquele membro.
+- Por quê: desmontar o editor e montar outro dialog perde o rascunho não salvo do editor, pisca o
+  overlay e larga o foco no `<body>`.
+- O state que atravessa as etapas (rascunho, etapa atual, de qual item ela veio) mora no pai dono
+  do `FormDialog`, não no componente de cada etapa.
+- "Voltar" de etapa é ação de passo, então pode ficar no footer (seção abaixo).
+
 ## Como se sai do overlay (quem tem "Cancelar" e quem tem "X")
 
 São dois contratos, e eles não se misturam. A pergunta é **o overlay força uma escolha?**
@@ -330,5 +344,5 @@ const [helpOpen, setHelpOpen] = useState(false);
 - **NUNCA** botão `Cancelar`/`Fechar`/`Voltar` no footer de Dialog/`FormDialog` — o X e o click-fora já são a saída, e o par duplicado esmaga o footer no celular. O footer leva só a ação afirmativa. O `ConfirmDialog` é a exceção obrigatória (não tem X nem click-fora — sem o `Cancelar` o usuário fica preso). Ver "Como se sai do overlay".
 - **NUNCA** remova o `AlertDialogCancel` de um `ConfirmDialog` nem adicione X nele "por consistência" — ele existe para FORÇAR uma escolha.
 - **NUNCA** confunda Popover (inline, ancora num elemento) com Dialog (centro da tela, modal).
-- Dialog dentro de Dialog: SÓ em dois casos — (a) hub→ação efêmera (ex.: hub de settings deep-linkado com detail/confirm `useState` por cima — Radix empilha foco/z-index, Esc fecha só o topo); (b) quick-create de FK picker (`*FormDialog` quase-fullscreen aberto pelo CTA "Novo…" do `EntityPicker` — ver `entity-picker.md`). Flow linear ainda é flatten/stepper inline.
+- Dialog dentro de Dialog: SÓ em dois casos — (a) hub→ação efêmera (ex.: hub de settings deep-linkado com detail/confirm `useState` por cima — Radix empilha foco/z-index, Esc fecha só o topo); (b) quick-create de FK picker (`*FormDialog` quase-fullscreen aberto pelo CTA "Novo…" do `EntityPicker` — ver `entity-picker.md`). Flow linear ainda é flatten/stepper inline. O dialog de BAIXO de um par permitido leva `data-nested-ok` (hub de settings: `settings-dialog.md`; pai em `FormDialog`: prop `nestedOk`), e **nunca há 3º nível**: o que abriria sobre o dialog de cima vira seção inline/recolhível dentro dele (decisão 2026-11-30; só `ConfirmDialog` passa). Casos fechados em 2026-12-01: informação de função no detalhe do membro = `RoleInfoPanel` inline (`permissions-display.md`); formulário que abriria sobre o editor = etapa no mesmo `FormDialog` (§Etapa, acima); o caso (b) só vale com o form pai no nível 1 — dentro de dialog de nível 2 o quick-create do picker fica DESLIGADO (`entity-picker.md` §Gotchas). Filtro nunca abre dialog sobre dialog: `ListToolbar` dentro de dialog desdobra seção, "Dia recente" vira campo inline (`list-screen.md` §Contrato de filtros, `dashboard-kpi.md`).
 - **NUNCA** param booleano `open` separado do param de seção num dialog deep-linkado — a presença da seção É o aberto.

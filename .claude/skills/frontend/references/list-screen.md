@@ -2,12 +2,14 @@
 
 > **Celular — ações em UMA linha (2026-10-09):** abaixo de 768px a linha de ações da
 > `ListToolbar` é `flex-nowrap`: `[Filtros só-ícone + badge][CTA primário curto, flex-1][⋮]`.
-> Secundárias (importar, exportar, lote, sincronizar) entram no ⋮ via
+> Secundárias (importar, exportar, sincronizar) entram no ⋮ via
 > `mobileActions={{ primary, secondary: [{ label, icon, onSelect, disabled? }] }}` — `actions`
 > (ReactNode) continua sendo o desktop. O toolbar publica `secondary` por
 > `ToolbarMenuActionsContext`; `ListOptionsMenu` lista acima de "Exibição" (`@3xl/main:hidden`); tela sem
 > `menu` ganha `ToolbarOverflowMenu` mobile-only. Antes Veículos empilhava 4 linhas de botões
 > antes do conteúdo. Código canônico: `list-toolbar.tsx`, `list-options.tsx`.
+> **Seleção/lote NUNCA entra no ⋮ nem no toolbar (2026-12-01):** é a `SelectionBar` do rodapé,
+> seção "Seleção em lote".
 
 
 > Reference do gate `frontend` (item 8f). Anatomia canônica de qualquer tela que lista registros.
@@ -15,11 +17,11 @@
 > `references/list-options.tsx`, `references/list-pagination.tsx`,
 > `references/use-collection-list.ts`, `references/use-infinite-list.ts`,
 > `references/use-paged-list.ts`, `references/use-recently-opened.ts`,
-> `references/bulk-actions-menu.tsx`, `references/use-list-selection.ts`,
+> `references/selection-bar.tsx`, `references/use-list-selection.ts`,
 > `references/use-select-all-matching.ts` (vendorados em
 > `ui/data-list.tsx`, `ui/list-toolbar.tsx`, `ui/list-options.tsx`, `ui/list-pagination.tsx`,
 > `hooks/useCollectionList.ts`, `hooks/useInfiniteList.ts`, `hooks/usePagedList.ts`,
-> `hooks/useRecentlyOpened.ts`, `ui/bulk-actions-menu.tsx`, `hooks/useListSelection.ts`,
+> `hooks/useRecentlyOpened.ts`, `ui/selection-bar.tsx`, `hooks/useListSelection.ts`,
 > `hooks/useSelectAllMatching.ts`).
 > Consumidor canônico: kailos `routes/_authenticated/organizations/$id/vehicles/index.tsx`.
 > Contrato de backend: gate `database` → `references/list-pagination.md`.
@@ -27,11 +29,12 @@
 ## Anatomia (não tem variação)
 
 ```
-<ListToolbar>        busca + filtros + ordenação + [Ações ▾] (seleção) + botão "Novo…" + ⋮ (slot `menu`)
+<ListToolbar>        busca + filtros + ordenação + botão "Novo…" + ⋮ (slot `menu`)
 <RecentlyOpenedStrip> (opcional) últimas 5 aberturas da tela
 <DataList>           totais no topo + tabela (≥ 24–48rem pelo nº de colunas) / cards (abaixo) + "Carregar mais" OU números de página
 <ConfirmDialog>      exclusão
 <XFormDialog>        criar/editar
+<SelectionBar>       (só com ação em lote) brota no rodapé ao marcar 1 item
 ```
 
 **Nada fica abaixo do `DataList`** — botão de criar, totalizadores e ações de página vivem no
@@ -54,8 +57,10 @@ Substitui o antigo "um modo por app" (2026-10-01). Os dois modos leem o MESMO en
 - **A tela chama um hook só:** `useCollectionList<T>(endpoint, params, { mode, page, pageSize })` e
   espalha em `<DataList {...list} onPageChange={setPage}>`. Os dois hooks internos rodam sempre
   (regra dos hooks), só o do modo ativo fica `enabled`. A presença de `list.infinite` põe o `DataList`
-  no modo rolagem. `isFetching` já exclui o `isFetchingNextPage` (senão o DataList escureceria o que
-  já carregou a cada degrau).
+  no modo rolagem. O `DataList` só escurece as linhas enquanto elas são da página/filtro ANTERIOR
+  (`isPlaceholderData`, que chega no spread do `usePagedList`); buscar a próxima página e refetch de
+  fundo (foco, invalidação, polling) NUNCA escurecem — a lista "piscava" no fim da rolagem (pedido do
+  usuário 2026-11-30, Campanhas › Envios; teste `data-list-layout.test.tsx` › dimming).
 - **A escolha é do usuário, no ⋮** (ver seção "Preferências da tela" abaixo). O código define só o
   default (`{ mode: "infinite", showRecents: true }`).
 - **Sub-lista em aba/painel** (movimentações, notificações, timeline de auditoria) usa
@@ -140,6 +145,139 @@ const changeListMode = (next: ListMode) => {
   "Data inicial": leitor de voz e `getByLabelText` procuram pelo que está na tela). Nada de `id`/`htmlFor`: os filtros
   montam duas vezes (linha + dialog) e o `htmlFor` focaria a cópia escondida.
 
+### Contrato de filtros (2026-11-30)
+
+Relato do usuário em 2026-11-30, kailos num celular de 390px. Solicitações: o dialog "Filtros"
+mostrava as peças do desktop (select de período, um botão "Paradas" fazendo papel de toggle, um
+botão "Mais filtros") como texto corrido, desalinhadas, e "Mais filtros" abria um SEGUNDO dialog por
+cima. Bolsão: ~10 chips de motivo com contagem viravam 5 linhas tortas antes do 1º cliente, e a
+linha do toolbar ficava com dois quadradinhos e o resto vazio. Causa: o `ListToolbar` desenha o
+MESMO nó `filters` em duas superfícies e nada dizia a cada filtro como se desenhar em cada uma. Agora
+diz, e a tela não escolhe:
+
+As peças de filtro vêm de `ui/toolbar-filters.tsx`; as props, do `ListToolbar`.
+
+| O que a tela tem | Peça | Linha (inline) | Superfície empilhada (dialog "Filtros", popover "Mais filtros") |
+|---|---|---|---|
+| Select, picker, input, par de–até | `<ToolbarFilter label>` | só o controle, UMA altura | `Field`: rótulo em cima, controle na largura toda |
+| Liga/desliga | `<ToolbarToggleFilter label pressed onPressedChange>` | `Toggle` `h-9` | linha rótulo + `Switch` |
+| Filtros secundários | prop `advancedFilters` (+ `advancedFilterCount`) | botão "Mais filtros" + Popover | seção recolhível no MESMO dialog (abre sozinha se houver filtro ativo nela) |
+| Ordenação | `sortOptions`/`onSortChange` | `Select` | `Field` "Ordenar por" |
+
+```tsx
+<ListToolbar
+  filters={
+    <>
+      <ToolbarFilter label="Status">
+        <Select …><SelectTrigger className="w-full sm:w-36" aria-label="Status">…</SelectTrigger>…</Select>
+      </ToolbarFilter>
+      <ToolbarToggleFilter label="Paradas" pressed={!!search.stale}
+        onPressedChange={(stale) => patch({ stale: stale || undefined })} />
+    </>
+  }
+  advancedFilters={
+    <>
+      <ToolbarFilter label="Marca"><CommitText … /></ToolbarFilter>
+      <ToolbarFilter label="Ano"><div className="grid grid-cols-2 gap-2">…</div></ToolbarFilter>
+    </>
+  }
+  advancedFilterCount={advancedCount(search)}
+  activeFilterCount={totalCount(search)}   // TOTAL, avançados incluídos
+/>
+```
+
+- A largura da linha continua no trigger (`w-full sm:w-36`); na superfície empilhada a peça força
+  `w-full` em todo `select-trigger`/`input`. Não envolva o controle em `div` de largura.
+- Sem `id`/`htmlFor` no call site: a árvore monta uma vez por superfície. O controle mantém o
+  próprio `aria-label`; o estado de cada cópia é da URL (rascunho de digitação é local a cada cópia).
+- O que vai para `advancedFilters`: tudo que faria a linha quebrar no desktop com a sidebar aberta.
+  Regra prática: 1–2 filtros principais em `filters`, o resto em `advancedFilters`. Tela cujas ações
+  já enchem a linha põe todos lá (Bolsão).
+- **Toolbar recolhido sem CTA primário** (`mobileActions` sem `primary`, ou sem `actions`): o botão
+  "Filtros" estica (`flex-1`) e mostra rótulo + contagem. Com CTA ele segue só-ícone com o badge no
+  canto.
+- **Toolbar dentro de dialog** (auditoria 2026-11-30, emporion/kailos `CampaignSendsDialog` →
+  `CampaignRecipientsList`: o "Filtros" da lista abria um `FormDialog` por cima do dialog, em
+  qualquer largura, porque lá o toolbar é sempre recolhido). O `ListToolbar` decide no clique: se o
+  botão está dentro de `[role=dialog]`/`[data-slot=dialog-content]`/`[data-slot=form-dialog]`, os
+  filtros (os mesmos `StackedFilters` + ordenação + "Mais filtros" recolhível + "Limpar filtros")
+  abrem como **seção no lugar**, logo abaixo da linha do toolbar; o botão vira disclosure
+  (`aria-expanded` + `aria-controls`) e o 2º clique fecha. Sem prop, sem `useIsMobile`. Slots
+  estáveis (contrato com o QA visual): `list-toolbar-filters-trigger` (botão "Filtros"),
+  `list-toolbar-filters-section` (seção no dialog), `list-toolbar-more-filters-trigger` /
+  `list-toolbar-more-filters` (botão e conteúdo do popover "Mais filtros"),
+  `list-toolbar-more-filters-section` (recolhível "Mais filtros" da superfície empilhada).
+- **Busca**: largura total no recolhido, teto `max-w-sm` só na linha inline (`@3xl/main:max-w-sm`,
+  o mesmo corte da troca inline↔recolhido). Era `sm:max-w-sm` (viewport): a 820px com a sidebar a
+  busca parava em 384px num toolbar recolhido (auditoria 2026-11-30). Dentro de dialog, largura total.
+- **Título da superfície recolhida**: "Filtros e ordenação" só quando a tela passa `sortOptions`;
+  sem ordenação é "Filtros" (dialog e seção). O nome acessível do botão é ESSE MESMO título (uma
+  string só, passada pelo `ListToolbar`), com `(N ativos)` no fim quando há filtro; `aria-expanded`
+  é sempre `true`/`false`. Até 2026-12-01 o botão dizia "Filtros e ordenação" em tela sem
+  ordenação e omitia `aria-expanded` fechado (revisão independente). Gancho de harness e teste: o
+  slot `list-toolbar-filters-trigger` ou o nome `/^Filtros/`, nunca "Filtros e ordenação" fixo.
+- **Busca + ⋮ e mais nada** (sem filtro, sem primário): os dois ficam na MESMA linha em toda largura.
+  No recolhido o ⋮ caía sozinho numa 2ª linha (kailos Pendências a 390px, akmeo Agentes a 820px;
+  auditoria 2026-11-30).
+- Filtro secundário é sempre `advancedFilters` ("Mais filtros"); não existe popover de filtros
+  próprio de tela.
+- **Um controle de filtro, UM lugar** (incidente 2026-12-01, filtro de status de Veículos do
+  kailos). NUNCA renderize o mesmo controle duas vezes, inline em `filters` e de novo em
+  `advancedFilters`, alternando por container query (`@…/main:hidden` numa cópia, o inverso na
+  outra):
+  - o popover "Mais filtros" é portal, fica FORA do `@container/main`; lá dentro `@…/main:hidden`
+    nunca casa, então em tela larga o controle aparece duas vezes (na linha e no popover);
+  - no recolhido, um valor vindo por link (`?status=…`) fica escondido na seção "Mais filtros" sem
+    entrar no `advancedFilterCount`: a seção abre fechada e o filtro aplicado some da vista.
+
+  Filtro secundário mora SÓ em `advancedFilters` e CONTA no `advancedFilterCount` (e no
+  `activeFilterCount`). Se precisa aparecer na linha em tela larga, ele é principal: vai em
+  `filters` e sai de `advancedFilters`.
+- **Coluna de texto livre com `truncate`** (slug, código, nome de uma linha): o `DataList` mantém a
+  caixa de largura (`max-w-[22rem]`) e NÃO aplica a quebra de linha. A classe da coluna decide o
+  overflow (`truncate`, `whitespace-nowrap`, `line-clamp-*`); sem ela a célula quebra e parte palavra.
+
+### `FilterChips` — escolha única com contagem
+
+Recorte de UM eixo com total por opção (motivo do Bolsão, etapa, situação da linha importada). Fica
+numa linha própria logo abaixo do toolbar, ou como item `basis-full` de uma barra.
+
+```tsx
+<FilterChips
+  label="Motivo"
+  value={search.reason}                 // undefined = "Todos"
+  onValueChange={(reason) => patch({ reason })}
+  allCount={summary?.total}           // só se difere do total do ListSummary ("Limpeza visual" c)
+  options={reasons.map((r) => ({ value: r, label: LABELS[r], count: summary?.byReason[r] }))}
+/>
+```
+
+- **Largo:** grade `repeat(auto-fill,minmax(11rem,1fr))` de chips de largura igual
+  (`ToggleGroup type="single"`), rótulo à esquerda (trunca com `title`), contagem `tabular-nums` à
+  direita. Clicar no chip ativo limpa o filtro.
+- **Estreito:** UM `Select` de largura total, "Motivo: Todos (1.211)".
+- **`FilterChips` NUNCA vai dentro de `ToolbarFilter`** (2026-11-30): na superfície empilhada (dialog
+  ou seção de filtros) a peça mostra o PRÓPRIO rótulo em cima (`data-slot="filter-chips-label"`, o
+  mesmo tipo do título do `ToolbarFilter`) e o `Select` perde o prefixo "Motivo:". Embrulhar repetia
+  o nome ("Status" em cima + "Status: Todos" dentro); solto e sem rótulo, o `qa:visual` acusava
+  `filter-dialog-uneven`. Na linha/página fica como sempre (rótulo só acessível + prefixo no Select).
+- **Dois ou mais grupos empilhados na página → `labelPlacement="above"`** em cada um (enum
+  `"auto" | "above"`, default `auto`): o rótulo aparece em cima nas duas formas e em toda largura, e
+  o `Select` sai sem o prefixo. Sem isso, como chips, são grades sem nome que começam todas em
+  "Todos N" (kailos Pendências > Preparação, "Onde está" e "Serviço"; revisão independente
+  2026-12-01). Grupo único na página segue `auto`.
+- **Quem decide** é a largura do PRÓPRIO componente (`@container/chips`) e o nº de escolhas ("Todos"
+  incluído), por mapa estático que garante no máximo 2 linhas: até 6 → chips a partir de 36rem; até
+  8 → 48rem; até 10 → 64rem; até 12 → 72rem; **mais de 12 → sempre `Select`**.
+- A tela filtra as opções que quer mostrar (ex.: esconder motivo zerado, menos o selecionado) e
+  omite `count` enquanto o total carrega (o número some, nunca um `0` falso).
+- Mais de um eixo com contagem agrupada por etapa continua sendo o `Select` agrupado de "Filtro de
+  status com contagem" abaixo; `FilterChips` é para lista plana de opções.
+
+**PROIBIDO:** dialog de filtro aberto de dentro do dialog de filtros · `Button` com `aria-pressed`
+como toggle de filtro · chips em `flex flex-wrap` com largura de conteúdo · `overflow-x-auto` numa
+tira de chips · filtro do toolbar fora de `ToolbarFilter`/`ToolbarToggleFilter`.
+
 **PROIBIDO:** filtros/ordenação numa **2ª linha** abaixo das ações · `ml-auto` num controle de
 recorte (empurra a ordenação pra direita, embaixo dos botões — a esquerda fica vazia e a tela parece
 quebrada) · toolbar ad-hoc (`div` com `Select` + `Button`) ao lado ou em vez do `ListToolbar`.
@@ -187,7 +325,8 @@ que ignora `staleTime`. Com `0`, a navegação lista → detalhe → voltar refa
 carregadas, em sequência.
 
 **3. Sem `placeholderData: keepPreviousData`.** Em infinite query isso segura as N páginas do filtro
-anterior enquanto a nova página 1 carrega, e depois dá um snap. O `DataList` escurece as linhas atuais.
+anterior enquanto a nova página 1 carrega, e depois dá um snap. A troca de filtro muda a query key
+e a lista volta ao skeleton; o `DataList` não escurece nada no modo rolagem.
 
 `useInfinitePages({ queryKey, fetchPage: ({skip, limit}) => …, enabled })` é o mesmo motor para
 endpoint fora do CrudService (usado pelos adapters do `EntityPicker`); `useInfiniteList` é o atalho
@@ -302,68 +441,272 @@ Todos os veículos · 212
   `types/`). **O número some enquanto carrega** — nunca um `0` falso.
 - Na URL, `stage` e `status` são exclusivos: `validateSearch` descarta `stage` quando há `status`.
 
-## Seleção múltipla — menu `Ações` no slot de ações (só quando a lista precisar)
+## Seleção em lote: `SelectionBar` no rodapé (só quando a lista tem ação em lote)
 
-Canônico: kailos `hooks/useListSelection.ts` + `ui/bulk-actions-menu.tsx` (vendorados também em
-`references/use-list-selection.ts`/`bulk-actions-menu.tsx`). **Não é obrigatório** em toda lista —
-adote quando há ação em lote real (publicar, arquivar, exportar os marcados); sem ação em lote, sem
-menu e sem checkbox. A "barra de seleção" solta do akmeo (`ui/bulk-action-bar.tsx`) estava sem uso e
-foi **apagada** (2026-10-01) — é o menu `Ações`, nunca barra.
+Padrão da frota (usuário, 2026-12-01). Substitui o menu "Ações" do toolbar (`BulkActionsMenu`): no
+kailos › Anúncios a pessoa marcava carros rolando a lista e tinha de voltar ao topo para agir.
+Canônicos: `references/selection-bar.tsx` (→ `ui/selection-bar.tsx`; o "Mais" mora em
+`selection-bar-action-list.tsx`, mesmo destino),
+`references/use-list-selection.ts` (→ `hooks/useListSelection.ts`),
+`references/use-select-all-matching.ts` (→ `hooks/useSelectAllMatching.ts`); os três são widgets
+compartilhados (byte-idênticos). Trava: `references/selection-guard.test.ts`.
 
-Ação em lote (publicar, arquivar, exportar os marcados) é um `DropdownMenu` **"Ações" com badge da
-contagem** no slot `actions` do `ListToolbar`, antes do "Novo…" (`BulkActionsMenu`). O estado mora
-na TELA (`useListSelection`); o `DataList` só desenha o checkbox (`selection={{ selectedIds,
-onToggle }}`, no canto do card). **No desktop (`variant="table"`) a tabela ganha uma 1ª coluna de
-checkbox**, com "selecionar a página" no cabeçalho (indeterminado quando parcial); marcar não abre a
-linha (2026-10-30). Não passe `variant="stack"` só para ter checkbox: tabela no PC, card no celular.
+**Invariante:** nada marcado = nada na tela (nem barra, nem "Selecionar todos", nem botão de lote).
+Marcou 1 item → a barra brota no rodapé da coluna de conteúdo e fica visível enquanto a pessoa rola.
 
 ```
-[ busca ][ Todo o estoque · 169 ][ ordenação ]         [ Ações 3 ▾ ][ Importar ][ Novo ]
-                                                        │ 3 selecionados
-                                                        │ Selecionar os 24 desta página
-                                                        │ Selecionar todos os 169 da lista
-                                                        │ Limpar seleção
-                                                        │ ─────────────
-                                                        │ Publicar nos portais  2 em estoque
+CELULAR (barra estreita: card com o gutter da página, acima da barra de atalhos)
+┌────────────────────────────────────────────┐
+│ ✕  3 selecionados  Selecionar todos os 312 │   linha 1: limpar · contagem · UM "selecionar"
+│ [ Publicar          ][ Remover       ][ ⋯ ]│   linha 2: até 2 ações + "Mais (N)" (só ícone)
+└────────────────────────────────────────────┘
+[ Início ][ Carros ][ Fila ][ Menu ]             barra de atalhos (`MobileBottomNav`)
+
+PC (>= 48rem da própria barra: pílula centrada do tamanho do conteúdo, com 2 ações + "Mais (N)";
+>= 64rem: até 4 ações. No celular a oferta "Selecionar todos…" quebra DENTRO da barra, nunca estoura)
+        ╭───────────────────────────────────────────────────────────────────────────────╮
+        │ ✕ 3 selecionados  Selecionar todos os 312   [Publicar][Pausar][Exportar][Remover] Mais (2) │
+        ╰───────────────────────────────────────────────────────────────────────────────╯
+"Mais (N)" → Dialog com a lista COMPLETA: ícone + rótulo + descrição de 1 linha por ação.
 ```
 
-- **NUNCA barra de seleção solta entre o toolbar e a lista** — empurra a grade, some no scroll e não
-  cabe a segunda ação.
+```tsx
+const selection = useListSelection(list.items, (vehicle) => vehicle.id, MAX_SELECTED);
+const allMatching = useSelectAllMatching<Vehicle>(endpoint, params, {
+  max: MAX_SELECTED,
+  onSelect: selection.replaceAll,
+});
+
+<ListToolbar … />   {/* busca, filtros, ordenação, CTA, ⋮: NADA de seleção aqui */}
+<DataList
+  {...list}
+  selection={{
+    selectedIds: selection.selectedIds,
+    onToggle: selection.toggle,
+    onTogglePage: selection.togglePage,
+    label: (vehicle) => vehicle.title,
+  }}
+/>
+<SelectionBar
+  selection={selection}
+  pageItemCount={list.items.length}
+  scopeLabel="carregados"                       // rolagem contínua; páginas = default "desta página"
+  maxSelected={MAX_SELECTED}                     // só quando a ação tem teto
+  allMatching={{ count: list.total, ...allMatching }}   // só quando o filtro passa da tela
+  summary={<MoneyText value={total} />}          // opcional: um número da seleção
+  actions={[                                     // Veículos: fluxo, depois Editar, Excluir por ÚLTIMO
+    { id: "publish", label: `Publicar ${publishable.length}`, icon: LuSend, onSelect: openPublish,
+      disabled: publishable.length === 0,
+      description: publishable.length === 0
+        ? "Nenhum dos marcados está em estoque"       // desabilitada: a description diz o PORQUÊ
+        : "Publica os que estão em estoque nos portais ligados" },
+    { id: "location", label: "Local", icon: LuMapPin, onSelect: openBulkLocation,
+      description: "Muda o local do estoque dos marcados" },
+    { id: "edit", label: "Editar ficha", icon: LuPencil, onSelect: openBulkEdit,
+      description: "Muda só os campos que você preencher" },
+    { id: "delete", label: `Excluir ${deletable.length}`, icon: LuTrash2, onSelect: openBulkDelete,
+      destructive: true, disabled: deletable.length === 0,
+      description: soldCount > 0                      // parte fica de fora: a description diz por quê
+        ? `${soldCount} têm venda registrada`
+        : "Exclui os carros marcados" },
+  ]}                                             // quem chama tira do array a ação sem permissão
+/>
+```
+
+- **Quando usar:** só em lista com ação em lote real (publicar, arquivar, exportar os marcados). Sem
+  ação em lote (ou sem permissão para nenhuma) → sem `selection` no `DataList` e sem barra. Barra
+  que existe nunca fica só com a ação de fluxo: o piso é Excluir + Editar (subseção "Excluir e
+  Editar em lote" abaixo).
+- **Onde renderizar:** em qualquer ponto da TELA (uma barra por tela). Ela entra por portal no
+  `<SelectionBarHost />` que a casca renderiza como último filho do `SidebarInset`; a tela não
+  posiciona nada, não usa `fixed`/`sticky` nem lê `--bottom-nav-h`.
+- **Ações:** `actions` em ordem de prioridade. Viram botão as 2 primeiras na barra estreita e as 4
+  primeiras na larga (container query da barra, nunca `useIsMobile`); o resto fica em "Mais (N)". A
+  lista "Mais" mostra TODAS (as visíveis também) e **fecha antes** de chamar `onSelect`: a ação pode
+  abrir o próprio `FormDialog`/`ConfirmDialog` sem dialog sobre dialog. Rótulo de 1 a 2 palavras (o
+  botão trunca) + o ALCANCE quando difere do marcado ("Liquidar 3"). `description` (1 linha) é a
+  linha da lista "Mais" E o `title`/`aria-description` do botão; em ação `disabled` ela diz o
+  motivo (lugar canônico do motivo), e tocar no botão desabilitado abre a lista "Mais", onde o
+  motivo está escrito (celular não tem hover). Primeira ação = botão primário; `destructive` pinta
+  de destrutivo.
+- **"Selecionar todos" só depois de marcar 1**, e é UM controle: com `allMatching` e filtro maior
+  que a tela, "Selecionar todos os 312" (acima do teto, "Selecionar os primeiros 2.000 de 3.500");
+  senão "Selecionar os 24 desta página" / "os 24 carregados" (`scopeLabel`). Nunca um "Selecionar
+  todos" que marca só o visível: o usuário publica 24 de 169 achando que foi tudo. Com tudo que dá
+  para marcar já marcado, o controle some (limpar é o ✕). **Checkbox DENTRO da lista pode existir
+  antes de marcar 1**: o "Selecionar a página" do cabeçalho do `DataList` e o checkbox de
+  cabeçalho de grupo/seção (financeiro agrupado por pessoa, tabela por categoria, card de
+  modalidade). Proibido antes de marcar 1 é o controle flutuante ou de toolbar. "Selecionar
+  todos os N" (entre páginas) só existe na barra.
+- **Tabela (`variant="table"`):** a 1ª coluna de checkbox e o "Selecionar a página" do cabeçalho
+  (indeterminado quando parcial) continuam; marcar não abre a linha (2026-10-30). Não passe
+  `variant="stack"` só para ter checkbox: tabela no PC, card no celular.
 - **A seleção guarda o ITEM, não só o id:** atravessa página/scroll, e a ação precisa do rótulo de
-  quem já saiu da tela.
-- **"Selecionar os N desta página"** (paginado) / **"os N carregados"** (scroll infinito,
-  `scopeLabel`) — nunca "Selecionar todos" marcando só o visível: o usuário publica 24 de 169 achando
-  que foi tudo.
+  quem já saiu da tela. **`selectedItems` é a cópia FRESCA** do item ainda visível (não a do
+  clique): ação otimista com `version` voltava `stale_version` depois de refetch/SSE.
 - **Cada ação declara a elegibilidade.** A seleção vale para a lista toda; a ação filtra os marcados
-  que ela alcança, mostra o alcance no item ("2 em estoque"), fica `disabled` com 0, e o dialog dela
-  diz quantos ficaram de fora.
-- **Limpar DENTRO dos handlers** de busca/filtro/ordenação, nunca num `useEffect` — um render depois,
-  o menu ainda ofereceria ação sobre item que o filtro já tirou da tela. Trocar de página não limpa.
-- Ação nova = um `DropdownMenuItem` a mais como `children`. Sem permissão para nenhuma ação em lote →
-  sem menu e sem checkbox.
+  que ela alcança, diz o alcance NO RÓTULO ("Publicar 3", "Liquidar 3", "Confirmar pares 2";
+  2026-12-01: o botão da barra não mostra a `description`), fica `disabled` com 0 com o motivo na
+  `description` ("Nenhum dos marcados está em estoque"); com parte dos marcados de fora, a
+  `description` diz por que o resto não entra ("2 têm venda registrada") e o dialog dela repete
+  quantos ficaram de fora. **Elegível ≠ marcado:** a contagem da barra é o que está MARCADO; o
+  alcance vai no rótulo da ação ou no `summary`.
+- **Permissão filtra as ações:** quem chama filtra o array; os botões são os 2/4 primeiros que
+  sobraram.
+- **Ação que também vale sem seleção** ("Gerenciar lotes"; "Editar campos"/"Excluir" com
+  "Aplicar em: evento"): o CTA normal fica onde está (seção/toolbar) e a barra leva a versão do
+  escopo marcado. O CTA nunca muda de sentido conforme a seleção. Não é duplicata: o escopo difere.
+- **Seleção em sub-lista de um card de detalhe** é estado local: limpa ao desmontar.
+- **Limpar DENTRO dos handlers** de busca/filtro/ordenação (`selection.clear()`), nunca num
+  `useEffect`: um render depois, a barra ainda ofereceria ação sobre item que o filtro já tirou da
+  tela. Trocar de página não limpa. Ação concluída com sucesso limpa; se parte falhou, os que
+  falharam CONTINUAM marcados (a pessoa corrige e repete só neles).
 - **Seleção parcial se VÊ** (2026-11-25, Bolsão: 200 de 209 marcados parecia "tudo marcado"): o
-  `ui/checkbox.tsx` desenha traço no `indeterminate` e ✓ só no `checked` — o Radix mostra o
-  `Indicator` nos dois estados, então um ícone fixo mente. Corrigido nos 6 apps.
-- **"Selecionar todos os N da lista"** (2026-11-25, Bolsão: "Parou de responder" tinha 210 e só
-  dava para marcar os 20 carregados): item à parte, abaixo do da página, quando o filtro tem mais
-  que o que está na tela. `useSelectAllMatching(endpoint, params, { max, onSelect:
-  selection.replaceAll })` (`references/use-select-all-matching.ts`) relê o MESMO list endpoint com
-  os MESMOS params da tela (`useCollectionList`), em páginas de 200, até o teto, e troca a seleção
-  pelo conjunto; a tela passa `matchingCount={list.total}`, `onSelectAllMatching` e
-  `isSelectingAll` ao menu (spinner no botão), e o mesmo item entra no ⋮ do celular via
-  `selectAllMatchingMenuAction`. Acima do teto o item diz "os primeiros 2.000 de 3.500" e um aviso
-  pede para aplicar e selecionar de novo. Filtro trocado no meio da busca = resposta descartada.
-- **Ação com teto**: passe o teto ao hook (`useListSelection(items, getId, MAX)`) e ao
-  `BulkActionsMenu` (`maxSelected`). "Selecionar a página" marca os PRIMEIROS N na ordem da lista e o
-  menu diz "200 de 209 selecionados: máximo por vez" — nunca marcar tudo e travar a ação. O teto é da
-  SELEÇÃO, não do request: se o backend aceita N por chamada (CRM `BULK_MAX_IDS` = 200), o service
-  do front manda em blocos sequenciais e soma os resultados (kailos `bulkUpdateAttendances`, teto da
-  seleção `MAX_SELECTED_ATTENDANCES` = 2.000); bloco que falha para os seguintes e a tela relê no
+  `ui/checkbox.tsx` desenha traço no `indeterminate` e ✓ só no `checked`.
+- **Filtro inteiro** (2026-11-25, Bolsão: "Parou de responder" tinha 210 e só dava para marcar os
+  20 carregados): `useSelectAllMatching(endpoint, params, { max, onSelect: selection.replaceAll })`
+  relê o MESMO list endpoint com os MESMOS params da tela (`useCollectionList`), em páginas de 200,
+  até o teto, e troca a seleção pelo conjunto. Enquanto busca, o controle gira e trava. Acima do
+  teto um aviso pede para aplicar e selecionar de novo. Filtro trocado no meio = resposta descartada.
+- **Ação com teto:** passe o teto ao hook (`useListSelection(items, getId, MAX)`) e à barra
+  (`maxSelected`). "Selecionar" marca os PRIMEIROS N na ordem da lista e a barra diz "200 de 209
+  selecionados: máximo por vez"; nunca marcar tudo e travar a ação. O teto é da SELEÇÃO, não do
+  request: se o backend aceita N por chamada (CRM `BULK_MAX_IDS` = 200), o service do front manda em
+  blocos sequenciais e soma os resultados (kailos `bulkUpdateAttendances`, teto da seleção
+  `MAX_SELECTED_ATTENDANCES` = 2.000); bloco que falha para os seguintes e a tela relê no
   `onSettled`, porque os anteriores já gravaram. O cabeçalho do `DataList` vai pelo hook
-  (`selection.onTogglePage = selection.togglePage`): id a id ele não sabe do teto e o clique virava
-  no-op.
-- **`selectedItems` é a cópia FRESCA** do item ainda visível (não a do clique): ação otimista com
-  `version` voltava `stale_version` depois de refetch/SSE.
+  (`onTogglePage: selection.togglePage`): id a id ele não sabe do teto e o clique virava no-op.
+- **Exceção, não é lote:** multi-escolha DENTRO de um formulário, picker ou dialog (marcar os
+  portais de um anúncio, as parcelas de uma baixa dentro do dialog) é campo do formulário: o botão
+  é o salvar do próprio dialog, sem `SelectionBar`. A trava acusa o arquivo SEM `SelectionBar` no
+  código (comentário não conta) que chama `useListSelection`, passa `selection=` a um `DataList`
+  ou rotula checkbox de linha com "Selecionar ${…}"; a exceção declara
+  `// selection-ok: <motivo>`. O mesmo vale para a peça cuja barra é do pai (card com checkbox,
+  hook de seleção da tela): `// selection-ok: barra em <arquivo do pai>`.
+- **Checkbox que PERSISTE dado** ("Conferido", "Incluir na amostra") não é seleção: nunca usa
+  `useListSelection`, a trava o ignora e não precisa de `selection-ok`.
+- **Casca e CSS (já feitos nos apps; vale para app novo):** `<SelectionBarHost />` como último
+  filho do `SidebarInset`, fora do `<main>` (`references/layouts.tsx`); `index.css` publica
+  `--selection-bar-h` por `:root:has([data-selection-bar])` (7rem; 4.5rem a partir de 80rem); o
+  `<main>` e o toaster somam a var. z-40: abaixo de dialog (z-50) e do `UpdateBanner` (z-100).
+- **QA visual:** toda tela com seleção registra a rota `<tela>-selected` (`setup` marca o 1º item);
+  o check `selection-bar-overlap` (hard) acusa barra sobre a barra de atalhos, sobre a sidebar ou
+  fora da tela. Ver `visual-qa.md`.
+
+### Excluir e Editar em lote: o piso de toda barra (pedido do usuário 2026-12-01)
+
+"Verificar se as ações em massa dos Apps têm pelo menos Excluir e Editar algumas coisas, para não
+ficar vazio." Barra só com a ação de fluxo (Veículos só tinha "Publicar N") é barra pela metade.
+
+**Regra:** se a entidade da tela já tem excluir e/ou editar de 1 item, a barra oferece o mesmo em
+lote. O lote é a ação de 1 item repetida, nunca um atalho por fora dela:
+
+- **Mesma permissão da AÇÃO no backend** (`vehicle:delete`), não a da tela nem a do gate que hoje
+  mostra a barra: o gate da barra passa a ser "tem permissão para alguma ação". Mesmas regras e
+  travas do service, mesma confirmação, em escala.
+- **Nunca invente exclusão que o domínio não tem.** Atendimento do CRM se encerra como "Perdido",
+  não se exclui: a barra dele não ganha Excluir.
+- **Se o "excluir" da tela é outro verbo, esse verbo É o excluir em lote.** Em Anúncios a entidade é
+  o anúncio e o excluir dele é "Remover" dos portais; excluir o CARRO é da tela de Veículos.
+- **Quem só PEDE aprovação para a ação de 1 item não recebe a ação em lote** (viraria N pedidos ao
+  gestor): a ação sai do array, como qualquer outra sem permissão.
+
+**O que entra no "Editar" em lote: só atributo COMPARTILHADO.**
+
+| Entra                                                                 | Nunca entra                                                    |
+| --------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Local, categoria, dono/responsável, vencimento, flag administrativa   | Identidade e campo único: placa, nome, documento               |
+| Status com transição simples (sem rota nem regra própria por item)    | Valor que pede julgamento item a item: preço, km               |
+|                                                                       | Mudança que, feita em 1 item, exigiria aprovação               |
+
+- **O lote nunca cria N pedidos de aprovação.** Item travado (dado já preenchido que só muda com
+  aprovação, registro fechado) volta como PULADO com o motivo; os outros gravam.
+- **Booleano é tri-state: "Não altera / Sim / Não", e "Não altera" é o default** de todo campo. O
+  form em lote parte vazio e grava só o que a pessoa mexeu; "Salvar" sem nenhum campo alterado fica
+  desabilitado. Checkbox comum gravaria "Não" em todos os marcados sem ninguém ter pedido.
+- Um atributo que se troca muito sozinho pode ser ação própria antes do "Editar" (`Local`); o resto
+  vai num `FormDialog` único ("Editar ficha"). Nunca uma ação por campo.
+
+**Mecanismo, nesta ordem de preferência:**
+
+1. **(A) Endpoint de lote que já existe.**
+2. **(C) Endpoint de lote novo no formato do CRM** (kailos `backend/src/api/services/crm/bulk_actions.py`
+   + `schemas/crm/board.py`): cada id no PRÓPRIO savepoint, trava e relê a linha, grava pelo service
+   normal de 1 item (auditoria, evento, SSE saem iguais); resposta
+   `{updated, skipped: [{id, reason}]}` com `reason` de catálogo fechado (`Literal`); item recusado
+   nunca derruba o lote. Até 200 ids por request (`BULK_MAX_IDS`); seleção maior, o front manda em
+   blocos de 200 (bullet "Ação com teto" acima).
+3. **(B) Loop no cliente sobre o endpoint de 1 item** (`runKeyed`, kailos
+   `frontend/src/hooks/bulk-runner.ts`: concorrência baixa, 2 a 4, e teto de 200 na seleção). É o
+   caminho quando cada item chama um terceiro de forma síncrona (excluir carro tira o anúncio da
+   integração de portais na hora): um request de lote seguraria minutos de trabalho e uma conexão.
+
+**Confirmação do destrutivo:** o MESMO `ConfirmDialog` e o MESMO texto de efeito do excluir de 1 item
+(a mesma constante, não uma cópia), mais a lista dos afetados por rótulo (placa/nome; lista longa =
+os primeiros N + "e mais 12"). Onde o excluir de 1 item exige digitar o nome/placa, o lote exige
+digitar a QUANTIDADE ("Digite 5 para confirmar"): digitar N placas não escala, e o atrito não some.
+
+**Elegibilidade e relatório:**
+
+- O que o cliente sabe (status, permissão) decide antes: o rótulo leva os elegíveis ("Excluir 3") e
+  a `description` diz por que o resto ficou de fora ("2 têm venda registrada").
+- Trava que só o servidor conhece (título com baixa, mês fechado, portal recusou) volta DEPOIS, por
+  item: o toast/relatório final lista rótulo + motivo ("ABC1D23: tem título com baixa"), com o
+  `reason` traduzido. Nunca UUID, nunca só "2 falharam".
+- Sucesso total limpa a seleção. Com falha parcial, os que deram certo saem e **os que falharam
+  continuam marcados**.
+
+**Ordem do array:** ações de fluxo primeiro, Editar depois, Excluir por ÚLTIMO e `destructive` (o
+exemplo do topo desta seção). No celular ele cai sozinho no "Mais"; no PC é o 4º botão, pintado de
+destrutivo.
+
+**Fora do lote, ou só com trava explícita e relatório por item:** dinheiro e estado em terceiros.
+Estorno, baixa/pagamento, aprovação de ação externa, pedido de aceite/opt-in de WhatsApp,
+encaminhar conversa. Uma dessas só entra por decisão do usuário, nunca por simetria com esta regra.
+
+**Lista com seleção = `DataList` com `selection`.** O `StaticDataList` não aceita `selection` hoje:
+a tabela bounded que precisar de lote ganha a prop (mesmo contrato do `DataList`) ou passa a
+`DataList`. Nunca checkbox avulso na célula com estado próprio.
+
+**PROIBIDO** (a trava `selection-guard.test.ts` acusa os três primeiros):
+
+- botão "Ações" no toolbar (`BulkActionsMenu`, `selectAllMatchingMenuAction`);
+- item de seleção/lote no ⋮ ou em `mobileActions` ("Limpar seleção", "Selecionar esta página");
+- `useListSelection` numa tela sem `SelectionBar`; barra própria (`fixed`/`sticky`) fora dela;
+- barra de seleção entre o toolbar e a lista (empurra a grade e some no scroll);
+- dialog de ação aberto por cima da lista "Mais";
+- "Selecionar todos" flutuante ou de toolbar, contagem "0 selecionados" ou botão de lote visível
+  antes de marcar 1 (o checkbox de cabeçalho da lista/grupo pode).
+- barra sem Excluir/Editar numa entidade que tem os dois de 1 item; Excluir em lote por permissão
+  ou confirmação mais fraca que a de 1 item; checkbox de 2 estados em form de edição em lote.
+
+## Limpeza visual (2026-12-01): o que sai da tela ao tocá-la
+
+Parte do mesmo padrão (usuário, 2026-12-01): toda tela migrada para a `SelectionBar`, e toda tela de
+lista tocada daqui em diante, perde o conteúdo que não informa nem age. **Sai:**
+
+- **(a)** linha de dica que só descreve a tela ("Marque os carros para publicar…") e bloco
+  estático de passo a passo numerado. Dica com estado vivo + ação ("N categorias sem preço →
+  Definir lotes") fica só como a ação. Balão de onboarding de uma vez, dispensável, NÃO é (a);
+- **(b)** subtítulo do header que repete o título com outras palavras, linha pequena acima do
+  título que o repete, e título de card/seção igual ao título do header. Subtítulo que define
+  jargão ou declara regra de negócio FICA;
+- **(c)** a mesma contagem em dois lugares (o total fica no `ListSummary`; chip, título, rodapé e
+  card de KPI "Total" não repetem). O chip "Todos" do `FilterChips` só leva `allCount` quando
+  difere do total do `ListSummary` por construção (a contagem dos chips ignora um filtro que a
+  lista aplica); senão omita. Badge de aba ("Preparação 9") é navegação e fica;
+- placeholder de coisa que não existe (quadradinho cinza de portal onde o item não está publicado,
+  "—" em coluna inteira vazia): mostre só o que existe;
+- controle de seleção flutuante/de toolbar visível antes de marcar 1 (botão "Ações", "Selecionar
+  todos", contagem zerada);
+- rótulo visível que só repete o que o controle já diz (um "Ordenar por:" ao lado de um select cujo
+  valor é "Mais recentes"; título de seção igual ao da aba). O rótulo de FILTRO do contrato de
+  filtros fica.
+
+**Fica, sempre:** o total no topo (`ListSummary`), a tira "Abertos recentemente", as opções de
+exibição no ⋮ (`ListOptionsMenu`), o rótulo de cada filtro e todo estado vazio/erro (`EmptyState`,
+`ErrorState`). Na dúvida entre tirar e manter um dado de negócio (preço, status, prazo), mantém:
+limpeza é de moldura, nunca de informação.
 
 ## Gatilho de carga do modo rolagem — `useInfiniteScrollSentinel` (SEM IntersectionObserver)
 
@@ -501,6 +844,45 @@ function CustomersPage() {
 Some da tela anterior: `PAGE_SIZE`, o param `page`, a aritmética de `lastPage`, o bloco Prev/Next, o
 `<Table>` inteiro, as `TableRow` de loading/empty e o `<Input>` de busca inline. ~250 → ~110 linhas.
 
+## Sub-lista longa de um detalhe — dialog próprio, filtros só lá dentro (2026-11-30)
+
+Canônico: kailos, detalhe da campanha (`routes/_authenticated/organizations/$id/campaigns/$campaignId.tsx`
++ `components/whatsapp/campaigns/CampaignSendsDialog.tsx`, `CampaignRecipientsList.tsx`,
+`CampaignLiveSummary.tsx`); portado para emporion (`components/campaigns/CampaignSendsDialog.tsx`).
+
+**Por quê:** a página do detalhe empilhava resumos + filtros + a lista de destinatários, com filtro
+acima e abaixo; cada filtro ou tick de polling fazia a página longa piscar e pular (Marcelo,
+2026-11-30). Página de detalhe mostra RESUMOS; a lista longa e seus filtros moram num dialog.
+
+- **Página = só resumos** (estado vivo, respostas, funil, linha do tempo) + um card "Envios (N)"
+  com o total e o botão "Ver envios". Nenhum filtro da lista aparece na página.
+- **Dialog dedicado** via `FormDialog` (`size="2xl"`; tela cheia no celular vem da base, ver
+  `overlays.md`). `ListToolbar` + `DataList` normais lá dentro. Fora de `@container/main` o toolbar
+  fica sempre recolhido, e **dentro de um dialog o botão "Filtros" NÃO abre outro dialog**: desdobra
+  os mesmos campos empilhados numa seção logo abaixo do toolbar (ver §Contrato de filtros,
+  "Toolbar dentro de dialog"). Nada a fazer no call site.
+- **Atalhos da página abrem o dialog já filtrado:** clicar num lote da linha do tempo ou numa
+  resposta do resumo chama `openSends({ batch })` / `openSends({ reply })`.
+- **Estado na URL do detalhe:** `?envios=true` + os filtros (`status`, `batch`, `reply`).
+  - Abrir pela página = **push** (o voltar do celular fecha o dialog).
+  - Mudar filtro dentro do dialog = `replace: true`.
+  - Fechar pelo X: se FOI a página que empurrou a entrada (`openedByPushRef`), `window.history.back()`;
+    em deep link/F5 não há entrada abaixo, então `navigate({ replace: true })` limpando `envios` E
+    os filtros. Sem isso o primeiro "voltar" depois de fechar vira no-op. Mesmo padrão do inbox
+    (`whatsapp-inbox.md`, conversa na URL).
+  - Filtro não existe fora do dialog: fechar sempre limpa os params dele.
+- **"Abrir conversa"** por linha: `/chat?contact=<id>`. Só existe com a permissão de leitura do
+  inbox (`can(PERMISSIONS.WHATSAPP_READ)`; sem ela a ação nem é declarada) e some na linha sem
+  contato.
+- **Polling fica na folha** (`CampaignLiveSummary`, só enquanto `running`), para a lista não
+  re-renderizar a cada tick.
+- **Excluir** mora no ⋮ do cabeçalho vivo, só para status excluível
+  (`DELETABLE_CAMPAIGN_STATUSES`), com `ConfirmDialog`; depois navega para a lista. Regra de backend
+  (soft delete, o que continua contando) → gate `integrations`, `whatsapp-campaigns.md`.
+
+Use o mesmo desenho sempre que um detalhe tiver uma lista filtrável com dezenas+ de linhas. Lista
+curta e sem filtro continua inline (`StaticDataList`).
+
 ## Don'ts
 
 - **NUNCA** `useState` pra filtro, busca commitada, sort ou página — é URL (`validateSearch`).
@@ -510,8 +892,14 @@ Some da tela anterior: `PAGE_SIZE`, o param `page`, a aritmética de `lastPage`,
 - **NUNCA** fixar um modo no código sem deixar o usuário trocar no ⋮ (o código só define o default).
 - **NUNCA** `useCrud` sem `keepPreviousData` no `useList`.
 - **NUNCA** `fetch-all` com `limit: 500` "porque a tabela é pequena" — ela não vai continuar pequena.
-- **NUNCA** colocar botão de criar (ou qualquer ação) abaixo da lista.
-- **NUNCA** barra de seleção/ação em lote entre o toolbar e a lista — é o menu `Ações` no toolbar.
+- **NUNCA** colocar botão de criar (ou qualquer ação) abaixo da lista (a `SelectionBar` flutua
+  sobre a lista, não é ação abaixo dela).
+- **NUNCA** ação em lote fora da `SelectionBar`: nem botão "Ações" no toolbar, nem item de
+  seleção no ⋮/`mobileActions`, nem barra entre o toolbar e a lista, nem barra própria.
+- **NUNCA** "Selecionar todos" (ou qualquer controle de seleção além do checkbox) antes de marcar 1.
+- **NUNCA** filtro do toolbar fora de `ToolbarFilter`/`ToolbarToggleFilter`, nem dialog de filtro
+  sobre dialog de filtro (secundários = `advancedFilters`).
+- **NUNCA** chips de filtro em `flex-wrap` com largura de conteúdo — é `FilterChips`.
 - **NUNCA** abas por etapa + filtro de status juntos — é um `Select` agrupado, com contagem.
 - **NUNCA** sort key que não esteja no whitelist do backend, nem coluna nullable como sort key.
 
@@ -519,9 +907,13 @@ Some da tela anterior: `PAGE_SIZE`, o param `page`, a aritmética de `lastPage`,
 
 Estes arquivos são **o mesmo em todo app** (identidade = tokens, nunca o arquivo): `ui/error-state.tsx`
 (+ `.test.tsx`), `ui/confirm-dialog.tsx`, `ui/data-list.tsx`, `ui/data-list-layout.test.tsx`,
-`ui/list-toolbar.tsx`, `ui/entity-picker.tsx` (+ test), `ui/currency-input.tsx` (+ test),
+`ui/list-toolbar.tsx` (+ test), `ui/toolbar-filters.tsx`, `ui/filter-chips.tsx` (+ test), `ui/heatmap-grid.tsx` (+ test),
+`ui/action-row.tsx` (+ test; botões irmãos iguais no celular, ver
+`grid-vs-stack.md` §Alinhamento), `ui/entity-picker.tsx` (+ test), `ui/currency-input.tsx` (+ test),
 `forms/NumericField.tsx` (+ test), `forms/FieldHint.tsx` (o "(?)" do campo; Popover e não Tooltip, porque o
 Tooltip do Radix abre e fecha no mesmo toque no celular — 2026-11-17),
+`ui/selection-bar.tsx` + `ui/selection-bar-action-list.tsx` (+ test; seleção em lote), `hooks/useListSelection.ts`, `hooks/useSelectAllMatching.ts`,
+`test/__tests__/selection-guard.test.ts` (trava da seleção em lote),
 `hooks/useUnsavedChangesGuard.tsx`, `hooks/useRecentlyOpened.ts`, `lib/realtime/{use-resilient-stream,resilient-stream,entity-changed}.ts` (+ 3 testes; ver `realtime-and-push-actions.md`). A lista e as exceções vivem em
 `shared-widgets/shared-widgets.json` (central); o canônico de cada um é o arquivo de mesmo nome
 nesta pasta `references/` (`useRecentlyOpened.ts` = `use-recently-opened.ts`).
