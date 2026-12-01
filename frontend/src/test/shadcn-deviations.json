@@ -1,0 +1,380 @@
+{
+  "repo": "agents-template",
+  "_doc": [
+    "FONTE UNICA dos desvios deliberados da frota sobre as primitivas stock do shadcn (frontend/src/components/ui/*). O PORQUE de cada um esta em skills/frontend/references/shadcn-v4-primitives.md (campo `ref` = ancora la).",
+    "rules.py copia este arquivo para <app>/frontend/src/test/shadcn-deviations.json e o teste src/test/__tests__/shadcn-deviations.test.ts roda cada entrada contra o arquivo do app. stack/ui_upstream_diff.py usa as mesmas entradas para dizer, no diff contra o registry, o que e desvio nosso e o que e novidade upstream.",
+    "Entrada: file (relativo a components/ui) + within (nome da declaracao top-level: o trecho vai dela ate a proxima declaracao top-level; ausente = arquivo inteiro) + must_contain / must_not_contain (listas de regex, TODAS valem; cada regex testa UM token de classe para sobreviver a reordenacao do prettier-plugin-tailwindcss).",
+    "families: quais familias de style a entrada cobre (`radix` = style radix-*/base-*; `new-york` = style legado new-york/default). Ausente = todas. exceptions: {repo: motivo} pula a entrada naquele app.",
+    "kind: `deviation` = o registry NAO traz, reaplicar apos todo `shadcn add --overwrite`; `invariant` = o registry ja traz hoje, a entrada so impede regressao (o upstream diff nao a trata como desvio).",
+    "Regex no subconjunto comum a JavaScript e Python (o teste e TS, o diff e Python). Primitiva ausente no app = entrada pulada. Adicionar/aposentar desvio: stack-upgrade.md."
+  ],
+  "updated": "2026-11-30",
+  "deviations": [
+    {
+      "id": "card-root-owns-vertical-rhythm",
+      "kind": "invariant",
+      "file": "card.tsx",
+      "within": "Card",
+      "must_contain": [
+        "(?<![\\w:-])flex-col(?![\\w-])",
+        "(?<![\\w:-])gap-[\\d(]",
+        "(?<![\\w:-])py-[\\d(]"
+      ],
+      "reason": "A raiz do Card e dona do ritmo vertical (flex-col + gap + py); e isso que torna proibido p-*/py-* nos slots.",
+      "since": "2026-10-09",
+      "ref": "shadcn-v4-primitives.md#card"
+    },
+    {
+      "id": "card-content-horizontal-padding-only",
+      "kind": "invariant",
+      "file": "card.tsx",
+      "within": "CardContent",
+      "must_contain": ["(?<![\\w:-])px-[\\d(]"],
+      "must_not_contain": ["(?<![\\w:\\]-])(?:p|py|pt|pb)-[\\d(\\[]"],
+      "reason": "Slot so tem px-*: padding vertical no slot SOMA ao gap/py da raiz (48px onde deveria haver 24).",
+      "since": "2026-10-09",
+      "ref": "shadcn-v4-primitives.md#card"
+    },
+    {
+      "id": "card-header-horizontal-padding-only",
+      "kind": "invariant",
+      "file": "card.tsx",
+      "within": "CardHeader",
+      "must_contain": ["(?<![\\w:-])px-[\\d(]"],
+      "must_not_contain": ["(?<![\\w:\\]-])(?:p|py|pt|pb)-[\\d(\\[]", "(?<![\\w:-])space-y-"],
+      "reason": "Idem CardContent; space-y no header (grid com gap) soma margem ao gap.",
+      "since": "2026-10-09",
+      "ref": "shadcn-v4-primitives.md#card"
+    },
+    {
+      "id": "card-footer-horizontal-padding-only",
+      "kind": "invariant",
+      "file": "card.tsx",
+      "within": "CardFooter",
+      "must_contain": ["(?<![\\w:-])px-[\\d(]"],
+      "must_not_contain": ["(?<![\\w:\\]-])(?:p|py|pt|pb)-[\\d(\\[]"],
+      "reason": "Idem CardContent; o unico padding vertical do footer e o condicional `[.border-t]:pt-*` da base.",
+      "since": "2026-10-09",
+      "ref": "shadcn-v4-primitives.md#card"
+    },
+    {
+      "id": "card-header-centers-lone-title",
+      "kind": "deviation",
+      "file": "card.tsx",
+      "within": "CardHeader",
+      "must_contain": [
+        "(?<![\\w:-])group/card-header(?![\\w-])",
+        "\\[:where\\(&:not\\(:has\\(\\[data-slot=card-description\\]\\)\\)\\)\\]:grid-rows-\\[auto\\]",
+        "\\[:where\\(&:not\\(:has\\(\\[data-slot=card-description\\]\\)\\)\\)\\]:items-center",
+        "\\[:where\\(&:has\\(\\[data-slot=card-description\\]\\)\\)\\]:items-start"
+      ],
+      "must_not_contain": [
+        "(?<![\\w:\\]`-])items-start(?![\\w-])",
+        "\\[&:not\\(:has\\(\\[data-slot=card-description\\]\\)\\)\\]:"
+      ],
+      "reason": "Titulo sem CardDescription + CardAction: uma linha so, centrada no eixo do botao (sem isso o titulo fica 9-11px acima). As regras sao :where(...) (especificidade zero) para o call site poder trocar items-*; por isso nao ha items-start puro na base (venceria a regra do titulo sozinho).",
+      "since": "2026-11-30",
+      "ref": "shadcn-v4-primitives.md#cardaction"
+    },
+    {
+      "id": "card-action-centers-with-lone-title",
+      "kind": "deviation",
+      "file": "card.tsx",
+      "within": "CardAction",
+      "must_contain": [
+        "group-\\[:not\\(:has\\(\\[data-slot=card-description\\]\\)\\)\\]/card-header:row-span-1",
+        "group-\\[:not\\(:has\\(\\[data-slot=card-description\\]\\)\\)\\]/card-header:self-center"
+      ],
+      "reason": "Par do desvio acima: sem descricao a acao deixa o row-span-2/self-start da base.",
+      "since": "2026-11-30",
+      "ref": "shadcn-v4-primitives.md#cardaction"
+    },
+    {
+      "id": "card-description-one-line-on-phone",
+      "kind": "deviation",
+      "file": "card.tsx",
+      "within": "CardDescription",
+      "must_contain": ["max-sm:line-clamp-1"],
+      "reason": "Texto secundario nao vira altura no celular (decisao 2026-10-09); a base faz o clamp para o call site nao repetir.",
+      "since": "2026-10-09",
+      "ref": "shadcn-v4-primitives.md#carddescription"
+    },
+    {
+      "id": "button-small-sizes-touch-height",
+      "kind": "deviation",
+      "file": "button.tsx",
+      "within": "buttonVariants",
+      "must_contain": ["(?<![\\w\"-])sm:\\s*\"[^\"]*pointer-coarse:min-h-9"],
+      "reason": "Ponteiro grosso: nenhum controle < 36px; xs (h-6) e sm (h-8) crescem so no toque. `xs` e opcional (o new-york nao tem): se existir, tem de trazer o token.",
+      "since": "2026-10-09",
+      "ref": "shadcn-v4-primitives.md#alvo-de-toque",
+      "must_not_contain": ["(?<![\\w\"-])xs:\\s*\"(?![^\"]*pointer-coarse:min-h-9)"]
+    },
+    {
+      "id": "button-small-icon-sizes-touch-box",
+      "kind": "deviation",
+      "file": "button.tsx",
+      "within": "buttonVariants",
+      "must_contain": [
+        "\"icon-sm\":\\s*\"[^\"]*pointer-coarse:min-h-9",
+        "\"icon-sm\":\\s*\"[^\"]*pointer-coarse:min-w-9"
+      ],
+      "reason": "Botao so-icone pequeno precisa de 36px nos DOIS eixos no toque. `icon-xs` e opcional, mesma regra.",
+      "since": "2026-10-09",
+      "ref": "shadcn-v4-primitives.md#alvo-de-toque",
+      "must_not_contain": [
+        "\"icon-xs\":\\s*\"(?![^\"]*pointer-coarse:min-h-9)",
+        "\"icon-xs\":\\s*\"(?![^\"]*pointer-coarse:min-w-9)"
+      ]
+    },
+    {
+      "id": "checkbox-touch-area",
+      "kind": "deviation",
+      "file": "checkbox.tsx",
+      "within": "Checkbox",
+      "must_contain": [
+        "(?:^|[\\s\"])(?:pointer-coarse:)?after:absolute(?![\\w-])",
+        "pointer-coarse:after:-inset-y-2\\.5"
+      ],
+      "reason": "So a AREA de toque cresce (pseudo-elemento com inset negativo); a caixa segue size-4. Base antiga sem `after:` usa a forma `pointer-coarse:after:absolute`.",
+      "since": "2026-11-30",
+      "ref": "shadcn-v4-primitives.md#alvo-de-toque"
+    },
+    {
+      "id": "switch-touch-area",
+      "kind": "deviation",
+      "file": "switch.tsx",
+      "within": "Switch",
+      "must_contain": [
+        "(?:^|[\\s\"])(?:pointer-coarse:)?after:absolute(?![\\w-])",
+        "after:-inset-y-(?:2\\.5|3|4)(?![\\w.-])"
+      ],
+      "reason": "Switch inline (celula de tabela densa) tem ~16px de altura: a area de toque e estendida por pseudo-elemento ate >= 36px.",
+      "since": "2026-11-30",
+      "ref": "shadcn-v4-primitives.md#alvo-de-toque"
+    },
+    {
+      "id": "tabs-root-is-named-container",
+      "kind": "deviation",
+      "file": "tabs.tsx",
+      "within": "Tabs",
+      "must_contain": ["@container/tabs(?![\\w-])"],
+      "reason": "A lista escolhe a forma (cheia, compacta, so-icone, Select) pela largura da PROPRIA Tabs, nunca da viewport.",
+      "since": "2026-10-09",
+      "ref": "shadcn-v4-primitives.md#abas"
+    },
+    {
+      "id": "tabs-list-single-row",
+      "kind": "deviation",
+      "file": "tabs.tsx",
+      "within": "tabsListVariants",
+      "must_contain": [
+        "(?<!coarse:)min-h-[89](?![\\w-])",
+        "(?<![\\w-])flex-nowrap(?![\\w-])",
+        "min-h-9(?![\\w-])"
+      ],
+      "must_not_contain": ["(?<![\\w:-])flex-wrap(?![\\w-])"],
+      "reason": "Nunca 2a linha de abas (o h-8 fixo antigo fazia a 2a linha sobrepor o conteudo): min-h (8, ou 9 nos styles de base maior) + flex-nowrap, e 36px no toque (pointer-coarse:min-h-9, ou a propria base min-h-9).",
+      "since": "2026-10-09",
+      "ref": "shadcn-v4-primitives.md#abas"
+    },
+    {
+      "id": "tabs-trigger-touch-and-no-stretch",
+      "kind": "deviation",
+      "file": "tabs.tsx",
+      "within": "TabsTrigger",
+      "must_contain": [
+        "(?<![\\w:-])flex-none(?![\\w-])",
+        "pointer-coarse:min-h-9",
+        "pointer-coarse:min-w-9"
+      ],
+      "reason": "Trigger nao estica (flex-none; a largura e do rotulo) e aba de rotulo curto tem 36px no toque.",
+      "since": "2026-10-09",
+      "ref": "shadcn-v4-primitives.md#abas"
+    },
+    {
+      "id": "command-input-phone-font-and-touch",
+      "kind": "deviation",
+      "file": "command.tsx",
+      "within": "CommandInput",
+      "must_contain": [
+        "(?<![\\w:-])text-base(?![\\w-])",
+        "md:text-(?:sm|xs)",
+        "pointer-coarse:min-h-9|(?<![\\w:-])h-1[0-2](?![\\w-])"
+      ],
+      "reason": "Campo nativo >= 16px no celular (auto-zoom do iOS) e >= 36px de altura no toque (base antiga com h-10+ ja cumpre).",
+      "since": "2026-11-30",
+      "ref": "shadcn-v4-primitives.md#campo-nativo"
+    },
+    {
+      "id": "dialog-content-base-geometry",
+      "kind": "deviation",
+      "file": "dialog.tsx",
+      "within": "DialogContent",
+      "must_contain": [
+        "(?<![\\w:-])max-h-\\[calc\\(100dvh-2rem\\)\\]",
+        "(?<![\\w:-])w-\\[calc\\(100%-2rem\\)\\]",
+        "(?<![\\w:-])overflow-y-auto(?![\\w-])",
+        "(?<![\\w:-])overscroll-contain(?![\\w-])"
+      ],
+      "reason": "Geometria na BASE, nunca no call site: o dialog nunca passa da tela e rola por dentro.",
+      "since": "2026-10-09",
+      "ref": "shadcn-v4-primitives.md#dialogcontent"
+    },
+    {
+      "id": "dialog-content-phone-lock",
+      "kind": "deviation",
+      "file": "dialog.tsx",
+      "within": "DialogContent",
+      "must_contain": [
+        "max-md:max-h-\\[calc\\(100svh-3rem\\)\\]",
+        "max-md:max-w-\\[calc\\(100%-2rem\\)\\]"
+      ],
+      "reason": "Trava de celular que vence `max-w-*`/`h-*` do call site (lightbox full-bleed faz opt-out explicito).",
+      "since": "2026-10-09",
+      "ref": "shadcn-v4-primitives.md#dialogcontent"
+    },
+    {
+      "id": "dialog-content-is-container",
+      "kind": "deviation",
+      "file": "dialog.tsx",
+      "within": "DialogContent",
+      "must_contain": ["[\\s\"]@container(?![\\w/-])"],
+      "reason": "Dentro do portal `@.../main:` nunca casa: o conteudo adapta a largura do DIALOG com `@xl:`/`@2xl:` sem nome.",
+      "since": "2026-10-09",
+      "ref": "shadcn-v4-primitives.md#dialogcontent"
+    },
+    {
+      "id": "dialog-close-touch-target",
+      "kind": "deviation",
+      "file": "dialog.tsx",
+      "within": "DialogContent",
+      "must_contain": ["pointer-coarse:size-9|pointer-coarse:after:-inset-2\\.5"],
+      "reason": "X de fechar >= 36px no toque: `size-9` no Button icon-sm; na base antiga (Close cru) estende-se a area por pseudo-elemento.",
+      "since": "2026-11-30",
+      "ref": "shadcn-v4-primitives.md#alvo-de-toque"
+    },
+    {
+      "id": "dialog-close-on-title-line-new-york",
+      "kind": "deviation",
+      "file": "dialog.tsx",
+      "within": "DialogContent",
+      "families": ["new-york"],
+      "must_contain": ["(?<![\\w:-])top-\\[1\\.1875rem\\](?![\\w-])"],
+      "reason": "Base new-york (header p-6 + titulo text-lg): o X de fechar fica com o centro na 1a linha do titulo; top-4 e top-5 desalinhavam outros dialogs (harness dialog-close-misaligned, nexarena 2026-11-30).",
+      "since": "2026-12-01",
+      "ref": "shadcn-v4-primitives.md#dialogcontent"
+    },
+    {
+      "id": "sheet-close-touch-target",
+      "kind": "deviation",
+      "file": "sheet.tsx",
+      "within": "SheetContent",
+      "must_contain": ["pointer-coarse:size-9|pointer-coarse:after:-inset-2\\.5"],
+      "reason": "Idem X do Dialog.",
+      "since": "2026-11-30",
+      "ref": "shadcn-v4-primitives.md#alvo-de-toque"
+    },
+    {
+      "id": "select-trigger-touch-height",
+      "kind": "deviation",
+      "file": "select.tsx",
+      "within": "SelectTrigger",
+      "must_contain": ["pointer-coarse:(?:data-\\[size=sm\\]:)?min-h-9"],
+      "reason": "Gatilho do Select pequeno (h-8 ou menor) com 36px no toque; achado no 1o upstream diff, ja presente nos 6 apps sem registro.",
+      "since": "2026-11-30",
+      "ref": "shadcn-v4-primitives.md#alvo-de-toque"
+    },
+    {
+      "id": "sidebar-menu-button-touch-height",
+      "kind": "deviation",
+      "file": "sidebar.tsx",
+      "within": "sidebarMenuButtonVariants",
+      "must_contain": [
+        "(?<![\\w\"-])default:\\s*\"[^\"]*pointer-coarse:min-h-9",
+        "(?<![\\w\"-])sm:\\s*\"[^\"]*pointer-coarse:min-h-9"
+      ],
+      "reason": "Item de menu da sidebar (h-8/h-7) com 36px no toque; `lg` ja e h-12.",
+      "since": "2026-11-30",
+      "ref": "shadcn-v4-primitives.md#alvo-de-toque"
+    },
+    {
+      "id": "label-is-selectable",
+      "kind": "deviation",
+      "file": "label.tsx",
+      "within": "Label",
+      "must_not_contain": ["(?<![\\w:-])select-none(?![\\w-])"],
+      "reason": "Rotulo de campo precisa ser copiavel; selecao que pula labels le como tela quebrada.",
+      "since": "2026-10-09",
+      "ref": "shadcn-v4-primitives.md#label"
+    },
+    {
+      "id": "tooltip-keeps-off-the-edge",
+      "kind": "deviation",
+      "file": "tooltip.tsx",
+      "within": "TooltipContent",
+      "must_contain": [
+        "collisionPadding\\s*=\\s*8\\b",
+        "collisionPadding=\\{collisionPadding\\}",
+        "max-w-\\[min\\(20rem,calc\\(100vw-1rem\\)\\)\\]",
+        "(?<![\\w:-])text-wrap(?![\\w-])",
+        "(?<![\\w:-])break-words(?![\\w-])"
+      ],
+      "reason": "Default do Radix e collisionPadding 0 (encosta/sai da tela no celular); max-w-xs sozinho passa de uma tela de 360px.",
+      "since": "2026-10-10",
+      "ref": "shadcn-v4-primitives.md#tooltip-popover"
+    },
+    {
+      "id": "popover-keeps-off-the-edge",
+      "kind": "deviation",
+      "file": "popover.tsx",
+      "within": "PopoverContent",
+      "must_contain": ["collisionPadding\\s*=\\s*8\\b", "collisionPadding=\\{collisionPadding\\}"],
+      "reason": "Idem tooltip: flutuante nunca encosta na borda.",
+      "since": "2026-10-10",
+      "ref": "shadcn-v4-primitives.md#tooltip-popover"
+    },
+    {
+      "id": "input-phone-font",
+      "kind": "deviation",
+      "file": "input.tsx",
+      "must_contain": ["(?<![\\w:-])text-base(?![\\w-])", "md:text-(?:sm|xs)"],
+      "reason": "Campo nativo < 16px dispara o auto-zoom do iOS (root 17px: text-sm = 14.875px) e o dialog sai da tela.",
+      "since": "2026-10-22",
+      "ref": "shadcn-v4-primitives.md#campo-nativo"
+    },
+    {
+      "id": "textarea-phone-font",
+      "kind": "deviation",
+      "file": "textarea.tsx",
+      "within": "Textarea",
+      "must_contain": ["(?<![\\w:-])text-base(?![\\w-])", "md:text-(?:sm|xs)"],
+      "reason": "Idem input.",
+      "since": "2026-10-22",
+      "ref": "shadcn-v4-primitives.md#campo-nativo"
+    },
+    {
+      "id": "combobox-chips-input-phone-font",
+      "kind": "deviation",
+      "file": "combobox.tsx",
+      "within": "ComboboxChipsInput",
+      "must_contain": ["(?<![\\w:-])text-base(?![\\w-])", "md:text-(?:sm|xs)"],
+      "reason": "Idem input: o campo dos chips e um <input> nativo com classe propria.",
+      "since": "2026-10-22",
+      "ref": "shadcn-v4-primitives.md#campo-nativo"
+    },
+    {
+      "id": "combobox-input-buttons-touch-area",
+      "kind": "deviation",
+      "file": "combobox.tsx",
+      "must_contain": [
+        "pointer-coarse:after:absolute(?![\\w-])",
+        "pointer-coarse:after:-inset-1\\.5(?![\\w.-])",
+        "COMBOBOX_TOUCH_AREA,[\\s\\S]*COMBOBOX_TOUCH_AREA,"
+      ],
+      "reason": "Limpar e abrir do Combobox sao icon-xs (24px) dentro de um campo de 28px: so a AREA de toque cresce (pseudo-elemento) ate 36px. A constante entra nos DOIS botoes (ComboboxClear e o gatilho do ComboboxInput).",
+      "since": "2026-11-30",
+      "ref": "shadcn-v4-primitives.md#alvo-de-toque"
+    }
+  ]
+}

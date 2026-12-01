@@ -1,0 +1,728 @@
+{
+  "repo": "agents-template",
+  "_doc": [
+    "FONTE UNICA das faixas de versao do frontend da frota (kailos, emporion, nexarena, akmeo, promoservice, optimuslar + agents-template).",
+    "rules.py copia este arquivo para <app>/frontend/src/test/stack-versions.json (com `repo`) e o teste src/test/__tests__/stack-versions.test.ts compara com o package.json do app.",
+    "tier core = TEM de existir no app com esta faixa (salvo `absent_ok[repo]`); tier domain = se o app tem, TEM de ser esta faixa. Pacote fora da lista nao e verificado: ao adicionar dependencia nova a um app, registre aqui.",
+    "dev: true = vive em devDependencies (so orienta o comando sugerido; a secao em si nao e verificada).",
+    "overrides: range string = se o app tem o override, tem de ser esta faixa; range null = o override e PROIBIDO.",
+    "So muda em ONDA DA STACK (skills/frontend/references/stack-upgrade.md): nunca suba um pacote num app so. xlsx (nexarena, tarball do CDN SheetJS) fica fora."
+  ],
+  "updated": "2026-11-30",
+  "packages": {
+    "@ai-sdk/react": {
+      "range": "^4.0.191",
+      "tier": "domain",
+      "group": "ai-chat"
+    },
+    "@base-ui/react": {
+      "range": "^1.9.0",
+      "tier": "domain",
+      "group": "ui-libs"
+    },
+    "@dnd-kit/core": {
+      "range": "^6.3.1",
+      "tier": "domain",
+      "group": "dnd"
+    },
+    "@dnd-kit/sortable": {
+      "range": "^10.0.0",
+      "tier": "domain",
+      "group": "dnd"
+    },
+    "@dnd-kit/utilities": {
+      "range": "^3.2.2",
+      "tier": "domain",
+      "group": "dnd"
+    },
+    "@fontsource-variable/dm-sans": {
+      "range": "^5.3.0",
+      "tier": "domain",
+      "group": "fonts"
+    },
+    "@fontsource-variable/figtree": {
+      "range": "^5.3.0",
+      "tier": "domain",
+      "group": "fonts"
+    },
+    "@fontsource-variable/geist": {
+      "range": "^5.3.0",
+      "tier": "domain",
+      "group": "fonts"
+    },
+    "@fontsource-variable/geist-mono": {
+      "range": "^5.3.0",
+      "tier": "domain",
+      "group": "fonts"
+    },
+    "@fontsource-variable/inter": {
+      "range": "^5.3.0",
+      "tier": "domain",
+      "group": "fonts"
+    },
+    "@fontsource-variable/jetbrains-mono": {
+      "range": "^5.3.0",
+      "tier": "domain",
+      "group": "fonts"
+    },
+    "@fontsource-variable/manrope": {
+      "range": "^5.3.0",
+      "tier": "domain",
+      "group": "fonts"
+    },
+    "@fontsource-variable/playfair-display": {
+      "range": "^5.3.0",
+      "tier": "domain",
+      "group": "fonts"
+    },
+    "@fontsource-variable/public-sans": {
+      "range": "^5.3.0",
+      "tier": "domain",
+      "group": "fonts"
+    },
+    "@fontsource-variable/sora": {
+      "range": "^5.3.0",
+      "tier": "domain",
+      "group": "fonts"
+    },
+    "@fontsource-variable/space-grotesk": {
+      "range": "^5.3.0",
+      "tier": "domain",
+      "group": "fonts"
+    },
+    "@fontsource-variable/unbounded": {
+      "range": "^5.3.0",
+      "tier": "domain",
+      "group": "fonts"
+    },
+    "@fontsource/barlow": {
+      "range": "^5.3.0",
+      "tier": "domain",
+      "group": "fonts"
+    },
+    "@fontsource/barlow-condensed": {
+      "range": "^5.3.0",
+      "tier": "domain",
+      "group": "fonts"
+    },
+    "@fontsource/geist": {
+      "range": "^5.3.0",
+      "tier": "domain",
+      "group": "fonts"
+    },
+    "@fontsource/geist-sans": {
+      "range": "^5.3.0",
+      "tier": "domain",
+      "group": "fonts"
+    },
+    "@fontsource/space-mono": {
+      "range": "^5.3.0",
+      "tier": "domain",
+      "group": "fonts"
+    },
+    "@hookform/resolvers": {
+      "range": "^7.0.10",
+      "tier": "domain",
+      "group": "forms-dates"
+    },
+    "@hugeicons/core-free-icons": {
+      "range": "^4.4.0",
+      "tier": "domain",
+      "group": "icons"
+    },
+    "@hugeicons/react": {
+      "range": "^1.1.10",
+      "tier": "domain",
+      "group": "icons"
+    },
+    "@phosphor-icons/react": {
+      "range": "^2.1.10",
+      "tier": "domain",
+      "group": "icons"
+    },
+    "@playwright/test": {
+      "range": "^1.65.1",
+      "tier": "core",
+      "group": "test",
+      "dev": true,
+      "absent_ok": {
+        "agents-template": "o template nao tem e2e/ nem playwright.config"
+      }
+    },
+    "@radix-ui/react-avatar": {
+      "range": "^1.3.1",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-checkbox": {
+      "range": "^1.4.1",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-collapsible": {
+      "range": "^1.2.1",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-dialog": {
+      "range": "^1.3.1",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-dropdown-menu": {
+      "range": "^2.2.1",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-hover-card": {
+      "range": "^1.2.1",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-label": {
+      "range": "^2.1.17",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-navigation-menu": {
+      "range": "^1.4.1",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-popover": {
+      "range": "^1.3.1",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-progress": {
+      "range": "^1.2.1",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-radio-group": {
+      "range": "^1.5.1",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-scroll-area": {
+      "range": "^1.4.0",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-select": {
+      "range": "^2.4.1",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-separator": {
+      "range": "^1.2.0",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-slot": {
+      "range": "^1.5.0",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-switch": {
+      "range": "^1.4.1",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-tabs": {
+      "range": "^1.2.1",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-tooltip": {
+      "range": "^1.4.1",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@radix-ui/react-use-controllable-state": {
+      "range": "^1.3.0",
+      "tier": "domain",
+      "group": "radix-legacy",
+      "note": "Pacote individual legado: a frota importa do umbrella `radix-ui`. Remover quando o ultimo import de @radix-ui/react-* sair de src/."
+    },
+    "@react-oauth/google": {
+      "range": "^0.13.5",
+      "tier": "domain",
+      "group": "misc"
+    },
+    "@rive-app/react-webgl2": {
+      "range": "^4.41.0",
+      "tier": "domain",
+      "group": "ai-chat"
+    },
+    "@streamdown/cjk": {
+      "range": "^1.0.5",
+      "tier": "domain",
+      "group": "ai-chat"
+    },
+    "@streamdown/code": {
+      "range": "^2.0.1",
+      "tier": "domain",
+      "group": "ai-chat"
+    },
+    "@streamdown/math": {
+      "range": "^1.0.4",
+      "tier": "domain",
+      "group": "ai-chat"
+    },
+    "@streamdown/mermaid": {
+      "range": "^1.0.4",
+      "tier": "domain",
+      "group": "ai-chat"
+    },
+    "@tailwindcss/vite": {
+      "range": "^4.3.5",
+      "tier": "core",
+      "group": "styling"
+    },
+    "@tanstack/devtools-vite": {
+      "range": "^0.8.7",
+      "tier": "domain",
+      "group": "tanstack-devtools",
+      "dev": true
+    },
+    "@tanstack/react-devtools": {
+      "range": "^0.10.15",
+      "tier": "domain",
+      "group": "tanstack-devtools"
+    },
+    "@tanstack/react-form": {
+      "range": "^1.33.6",
+      "tier": "core",
+      "group": "tanstack",
+      "absent_ok": {
+        "optimuslar": "nenhum form usa lib de form ainda; instalar nesta faixa ao criar o primeiro",
+        "agents-template": "idem: o template nao traz form de exemplo"
+      }
+    },
+    "@tanstack/react-query": {
+      "range": "^5.108.4",
+      "tier": "core",
+      "group": "tanstack"
+    },
+    "@tanstack/react-query-devtools": {
+      "range": "^5.108.4",
+      "tier": "domain",
+      "group": "tanstack-devtools"
+    },
+    "@tanstack/react-router": {
+      "range": "^1.170.46",
+      "tier": "core",
+      "group": "tanstack"
+    },
+    "@tanstack/react-router-devtools": {
+      "range": "^1.167.4",
+      "tier": "domain",
+      "group": "tanstack-devtools"
+    },
+    "@tanstack/react-router-ssr-query": {
+      "range": "^1.167.3",
+      "tier": "domain",
+      "group": "tanstack-devtools"
+    },
+    "@tanstack/router-plugin": {
+      "range": "^1.170.0",
+      "tier": "core",
+      "group": "tanstack"
+    },
+    "@testing-library/dom": {
+      "range": "^10.4.2",
+      "tier": "core",
+      "group": "test",
+      "dev": true
+    },
+    "@testing-library/react": {
+      "range": "^16.3.3",
+      "tier": "core",
+      "group": "test",
+      "dev": true
+    },
+    "@trivago/prettier-plugin-sort-imports": {
+      "range": "^6.0.3",
+      "tier": "domain",
+      "group": "tooling",
+      "dev": true
+    },
+    "@types/node": {
+      "range": "^26.6.11",
+      "tier": "core",
+      "group": "framework",
+      "dev": true
+    },
+    "@types/react": {
+      "range": "^19.3.3",
+      "tier": "core",
+      "group": "framework",
+      "dev": true
+    },
+    "@types/react-dom": {
+      "range": "^19.3.0",
+      "tier": "core",
+      "group": "framework",
+      "dev": true
+    },
+    "@typescript/native-preview": {
+      "range": "^7.0.0-dev.20260707.2",
+      "tier": "core",
+      "group": "build",
+      "dev": true,
+      "note": "tsgo (bun run build = tsgo --noEmit). Canal dev: so sobe em onda."
+    },
+    "@vitejs/plugin-react": {
+      "range": "^6.3.0",
+      "tier": "core",
+      "group": "build"
+    },
+    "@vitest/coverage-v8": {
+      "range": "^5.1.2",
+      "tier": "domain",
+      "group": "tooling",
+      "dev": true
+    },
+    "@xyflow/react": {
+      "range": "^13.0.3",
+      "tier": "domain",
+      "group": "charts-flow",
+      "note": "MAJOR 12 -> 13 nesta onda: ler o changelog/migration guide antes do bun update."
+    },
+    "@yudiel/react-qr-scanner": {
+      "range": "^2.6.0",
+      "tier": "domain",
+      "group": "ui-libs"
+    },
+    "ai": {
+      "range": "^7.0.186",
+      "tier": "domain",
+      "group": "ai-chat"
+    },
+    "ansi-to-react": {
+      "range": "^6.2.6",
+      "tier": "domain",
+      "group": "ai-chat"
+    },
+    "baseline-browser-mapping": {
+      "range": "^2.11.41",
+      "tier": "domain",
+      "group": "tooling",
+      "dev": true
+    },
+    "class-variance-authority": {
+      "range": "^0.7.1",
+      "tier": "core",
+      "group": "styling"
+    },
+    "clsx": {
+      "range": "^2.1.1",
+      "tier": "core",
+      "group": "styling"
+    },
+    "cmdk": {
+      "range": "^1.1.1",
+      "tier": "domain",
+      "group": "ui-libs"
+    },
+    "date-fns": {
+      "range": "^4.4.0",
+      "tier": "domain",
+      "group": "forms-dates"
+    },
+    "docx-preview": {
+      "range": "^0.4.1",
+      "tier": "domain",
+      "group": "ui-libs"
+    },
+    "embla-carousel-react": {
+      "range": "^8.6.0",
+      "tier": "domain",
+      "group": "ui-libs"
+    },
+    "imask": {
+      "range": "^7.6.1",
+      "tier": "domain",
+      "group": "forms-dates"
+    },
+    "jsdom": {
+      "range": "^31.0.1",
+      "tier": "core",
+      "group": "test",
+      "dev": true
+    },
+    "jwt-decode": {
+      "range": "^4.0.0",
+      "tier": "domain",
+      "group": "misc"
+    },
+    "lucide-react": {
+      "range": "^1.84.0",
+      "tier": "domain",
+      "group": "icons",
+      "note": "Presente nos 7 (ai-elements + nexarena iconLibrary); icone de UI novo segue a iconLibrary do components.json do app."
+    },
+    "media-chrome": {
+      "range": "^4.19.5",
+      "tier": "domain",
+      "group": "ai-chat"
+    },
+    "motion": {
+      "range": "^14.14.0",
+      "tier": "domain",
+      "group": "ui-libs"
+    },
+    "nanoid": {
+      "range": "^6.0.2",
+      "tier": "domain",
+      "group": "misc"
+    },
+    "prettier": {
+      "range": "^3.10.1",
+      "tier": "core",
+      "group": "format",
+      "dev": true
+    },
+    "prettier-plugin-tailwindcss": {
+      "range": "^0.8.1",
+      "tier": "core",
+      "group": "format",
+      "dev": true
+    },
+    "qrcode.react": {
+      "range": "^4.2.0",
+      "tier": "domain",
+      "group": "ui-libs"
+    },
+    "radix-ui": {
+      "range": "^1.8.1",
+      "tier": "core",
+      "group": "shadcn"
+    },
+    "react": {
+      "range": "^19.3.1",
+      "tier": "core",
+      "group": "framework"
+    },
+    "react-day-picker": {
+      "range": "^10.0.2",
+      "tier": "domain",
+      "group": "forms-dates"
+    },
+    "react-dom": {
+      "range": "^19.3.1",
+      "tier": "core",
+      "group": "framework"
+    },
+    "react-hook-form": {
+      "range": "^7.92.0",
+      "tier": "domain",
+      "group": "forms-dates"
+    },
+    "react-icons": {
+      "range": "^5.7.0",
+      "tier": "domain",
+      "group": "icons"
+    },
+    "react-imask": {
+      "range": "^7.6.1",
+      "tier": "domain",
+      "group": "forms-dates"
+    },
+    "react-jsx-parser": {
+      "range": "^2.4.1",
+      "tier": "domain",
+      "group": "ai-chat"
+    },
+    "recharts": {
+      "range": "3.11.3",
+      "tier": "domain",
+      "group": "charts-flow",
+      "note": "Pin EXATO herdado (kailos b85d03c7, 2026-02; mantido no bump 5c3258c4) e sem motivo registrado; o ui/chart.tsx do shadcn depende da API interna do recharts. Onda: subir o pin exato e rodar os testes de grafico."
+    },
+    "shadcn": {
+      "range": "^4.23.1",
+      "tier": "core",
+      "group": "shadcn",
+      "note": "CLI como dependencia para o ui_upstream_diff.py e o `shadcn add` usarem a MESMA versao em todo app. Falta no nexarena (2026-11-30; entra mantendo style new-york)."
+    },
+    "shiki": {
+      "range": "^4.6.0",
+      "tier": "domain",
+      "group": "ai-chat"
+    },
+    "sonner": {
+      "range": "^2.0.8",
+      "tier": "domain",
+      "group": "ui-libs"
+    },
+    "streamdown": {
+      "range": "^2.8.1",
+      "tier": "domain",
+      "group": "ai-chat"
+    },
+    "tailwind-merge": {
+      "range": "^3.7.1",
+      "tier": "core",
+      "group": "styling"
+    },
+    "tailwindcss": {
+      "range": "^4.3.5",
+      "tier": "core",
+      "group": "styling"
+    },
+    "tailwindcss-animate": {
+      "range": "^1.0.7",
+      "tier": "domain",
+      "group": "ui-libs",
+      "note": "Legado do Tailwind 3 (substituido por tw-animate-css); nenhum import em src/ nos 3 apps que o tem (2026-11-30). Onda: remover."
+    },
+    "tokenlens": {
+      "range": "^1.3.1",
+      "tier": "domain",
+      "group": "ai-chat"
+    },
+    "tw-animate-css": {
+      "range": "^1.4.0",
+      "tier": "core",
+      "group": "styling"
+    },
+    "typescript": {
+      "range": "^7.0.2",
+      "tier": "core",
+      "group": "build",
+      "dev": true,
+      "note": "Exigido mesmo com tsgo: o vitest/IDE/plugins resolvem o pacote typescript. Falta no akmeo (2026-11-30)."
+    },
+    "use-stick-to-bottom": {
+      "range": "^1.1.6",
+      "tier": "domain",
+      "group": "ai-chat"
+    },
+    "vite": {
+      "range": "^8.4.0",
+      "tier": "core",
+      "group": "build",
+      "dev": true
+    },
+    "vite-plugin-compression2": {
+      "range": "^2.5.4",
+      "tier": "domain",
+      "group": "tooling",
+      "dev": true
+    },
+    "vite-tsconfig-paths": {
+      "range": "^6.1.1",
+      "tier": "domain",
+      "group": "tooling"
+    },
+    "vitest": {
+      "range": "^5.1.2",
+      "tier": "core",
+      "group": "test",
+      "dev": true
+    },
+    "web-vitals": {
+      "range": "^6.2.3",
+      "tier": "domain",
+      "group": "tooling",
+      "dev": true
+    },
+    "yaml": {
+      "range": "^2.9.1",
+      "tier": "domain",
+      "group": "misc"
+    },
+    "zod": {
+      "range": "^4.6.7",
+      "tier": "core",
+      "group": "validation"
+    },
+    "zustand": {
+      "range": "^5.1.0",
+      "tier": "domain",
+      "group": "misc"
+    }
+  },
+  "overrides": {
+    "@babel/core": {
+      "range": "^7.29.16",
+      "note": "Pin de auditoria (transitiva). Se presente, nesta faixa; a onda tenta REMOVER (bun audit limpo sem ele = apaga). Fica no major 7: o router-plugin pede ^7."
+    },
+    "@tanstack/react-router": {
+      "range": null,
+      "note": "PROIBIDO desde 2026-11-30. Entrou no kailos em 5cc7736a (2025-11-16, commit WIP, sem motivo registrado; o uso tipico e forcar copia unica do router). Hoje todo peer (devtools, router-plugin) pede ^1.170.46 e remover o override nao muda uma linha do bun.lock alem do proprio bloco (verificado em copia scratch do kailos com bun install --lockfile-only). As 3 faixas divergentes (.6/.7/.46) eram so ruido."
+    },
+    "baseline-browser-mapping": {
+      "range": "^2.11.41",
+      "note": "Pin de auditoria (transitiva). Se presente, nesta faixa; a onda tenta REMOVER (bun audit limpo sem ele = apaga)."
+    },
+    "brace-expansion": {
+      "range": "^5.1.2",
+      "note": "Pin de auditoria (transitiva). Se presente, nesta faixa; a onda tenta REMOVER (bun audit limpo sem ele = apaga)."
+    },
+    "browserslist": {
+      "range": "^4.29.6",
+      "note": "Pin de auditoria (transitiva). Se presente, nesta faixa; a onda tenta REMOVER (bun audit limpo sem ele = apaga)."
+    },
+    "fast-uri": {
+      "range": "^3.1.9",
+      "note": "Pin de auditoria (transitiva). Se presente, nesta faixa; a onda tenta REMOVER (bun audit limpo sem ele = apaga). Fica no major 3."
+    },
+    "ip-address": {
+      "range": "^10.7.7",
+      "note": "Pin de auditoria (transitiva). Se presente, nesta faixa; a onda tenta REMOVER (bun audit limpo sem ele = apaga)."
+    },
+    "katex": {
+      "range": "^0.19.1",
+      "note": "Pin de auditoria (transitiva). Se presente, nesta faixa; a onda tenta REMOVER (bun audit limpo sem ele = apaga)."
+    },
+    "linkify-it": {
+      "range": "^6.1.0",
+      "note": "Pin de auditoria (transitiva). Se presente, nesta faixa; a onda tenta REMOVER (bun audit limpo sem ele = apaga)."
+    },
+    "minimatch": {
+      "range": "^11.0.10",
+      "note": "Pin de auditoria (transitiva). Se presente, nesta faixa; a onda tenta REMOVER (bun audit limpo sem ele = apaga). optimuslar esta em ^10.2.3 (2026-11-30): alinhar ou remover."
+    },
+    "seroval": {
+      "range": "^1.8.2",
+      "note": "Pin de auditoria (transitiva). Se presente, nesta faixa; a onda tenta REMOVER (bun audit limpo sem ele = apaga)."
+    },
+    "seroval-plugins": {
+      "range": "^1.8.0",
+      "note": "Pin de auditoria (transitiva). Se presente, nesta faixa; a onda tenta REMOVER (bun audit limpo sem ele = apaga)."
+    },
+    "source-map-js": {
+      "range": "^1.3.0",
+      "note": "Pin de auditoria (transitiva). Se presente, nesta faixa; a onda tenta REMOVER (bun audit limpo sem ele = apaga)."
+    },
+    "systeminformation": {
+      "range": "^5.33.31",
+      "note": "Pin de auditoria (transitiva). Se presente, nesta faixa; a onda tenta REMOVER (bun audit limpo sem ele = apaga)."
+    },
+    "undici": {
+      "range": "^7.30.2",
+      "note": "Pin de auditoria (transitiva). Se presente, nesta faixa; a onda tenta REMOVER (bun audit limpo sem ele = apaga). Fica no major 7."
+    }
+  }
+}

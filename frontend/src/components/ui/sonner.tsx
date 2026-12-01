@@ -14,8 +14,15 @@ const Toaster = ({ ...props }: ToasterProps) => {
       richColors
       className="toaster group"
       position="top-right"
-      offset={{ bottom: "calc(var(--app-safe-bottom) + var(--bottom-nav-h) + 1.5rem)" }}
-      mobileOffset={{ bottom: "calc(var(--app-safe-bottom) + var(--bottom-nav-h) + 1rem)" }}
+      // `--selection-bar-h`: the toast also rises above the bulk selection bar (2026-12-01).
+      offset={{
+        bottom:
+          "calc(var(--app-safe-bottom) + var(--bottom-nav-h) + var(--selection-bar-h) + 1.5rem)",
+      }}
+      mobileOffset={{
+        bottom:
+          "calc(var(--app-safe-bottom) + var(--bottom-nav-h) + var(--selection-bar-h) + 1rem)",
+      }}
       style={
         {
           "--normal-bg": "var(--popover)",

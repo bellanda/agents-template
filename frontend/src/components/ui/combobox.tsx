@@ -32,12 +32,18 @@ function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Tr
   );
 }
 
+// Touch target: the clear/trigger buttons are `icon-xs` (24px) inside a 28px field, so the box
+// cannot grow. Only the hit area does, by a pseudo-element, to 36px on coarse pointers (fleet
+// `small-touch-target`, audit 2026-11-30). Catalogued in stack/shadcn-deviations.json.
+const COMBOBOX_TOUCH_AREA =
+  "relative pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5";
+
 function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
   return (
     <ComboboxPrimitive.Clear
       data-slot="combobox-clear"
       render={<InputGroupButton variant="ghost" size="icon-xs" />}
-      className={cn(className)}
+      className={cn(COMBOBOX_TOUCH_AREA, className)}
       {...props}
     >
       <XIcon className="pointer-events-none" />
@@ -66,7 +72,10 @@ function ComboboxInput({
             variant="ghost"
             asChild
             data-slot="input-group-button"
-            className="group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"
+            className={cn(
+              COMBOBOX_TOUCH_AREA,
+              "group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"
+            )}
             disabled={disabled}
           >
             <ComboboxTrigger />
@@ -245,7 +254,7 @@ function ComboboxChipsInput({ className, ...props }: ComboboxPrimitive.Input.Pro
   return (
     <ComboboxPrimitive.Input
       data-slot="combobox-chip-input"
-      className={cn("min-w-16 flex-1 outline-none", className)}
+      className={cn("min-w-16 flex-1 text-base outline-none md:text-xs/relaxed", className)}
       {...props}
     />
   );
