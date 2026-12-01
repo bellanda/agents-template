@@ -64,7 +64,8 @@ function CommandInput({
         <CommandPrimitive.Input
           data-slot="command-input"
           className={cn(
-            "w-full text-xs/relaxed outline-hidden disabled:cursor-not-allowed disabled:opacity-50",
+            // text-base on phones: iOS auto-zooms focused fields under 16px (onda da stack 2026-11-30).
+            "w-full text-base outline-hidden disabled:cursor-not-allowed disabled:opacity-50 md:text-xs/relaxed pointer-coarse:min-h-9",
             className
           )}
           {...props}

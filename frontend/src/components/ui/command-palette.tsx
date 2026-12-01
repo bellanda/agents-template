@@ -185,7 +185,10 @@ export function CommandPalette({
 
 /**
  * Header entry of the palette. Wide screens get the "Buscar…" field-like button with the shortcut
- * hint; phones get a single icon button (`size-9`) so the header's right group never wraps.
+ * hint; phones AND tablets get a single icon button (`size-9`) so the header's right group never
+ * wraps. The cut is `lg`, not `sm`: the right group is `shrink-0`, and at 820 px with the large
+ * font the `w-44` field pushed the document sideways (fleet audit 2026-11-30, qa:visual
+ * `document-overflow` on nexarena/akmeo/kailos `font-xl` routes).
  */
 export function CommandPaletteTrigger() {
   const { setOpen } = useCommandPalette();
@@ -194,7 +197,7 @@ export function CommandPaletteTrigger() {
       <Button
         variant="outline"
         size="sm"
-        className="text-muted-foreground w-44 justify-start gap-2 max-sm:hidden"
+        className="text-muted-foreground w-44 justify-start gap-2 max-lg:hidden"
         onClick={() => setOpen(true)}
         aria-label="Buscar"
       >
@@ -207,7 +210,7 @@ export function CommandPaletteTrigger() {
       <Button
         variant="ghost"
         size="icon"
-        className="size-9 sm:hidden"
+        className="size-9 lg:hidden"
         onClick={() => setOpen(true)}
         aria-label="Buscar"
       >

@@ -249,6 +249,12 @@ export interface FormDialogProps {
    * que remove TODAS as saídas.
    */
   closeOnOutsideClick?: boolean;
+  /**
+   * This dialog is a HUB whose children open on top of it as short-lived actions (settings hub →
+   * editor). Sets `data-nested-ok` on the content, the mark the visual QA `nested-dialog` check
+   * reads on the dialog BELOW. Only the hub takes it; never an editor (no 3rd level, 2026-11-30).
+   */
+  nestedOk?: boolean;
   /** Classe do container de scroll (ex.: `"space-y-4"`). */
   bodyClassName?: string;
   /** Escape hatch no `DialogContent`. */
@@ -277,6 +283,7 @@ export function FormDialog({
   busy = false,
   dismissible = true,
   closeOnOutsideClick = true,
+  nestedOk = false,
   bodyClassName,
   className,
   children,
@@ -398,6 +405,7 @@ export function FormDialog({
         <DialogContent
           ref={contentRef}
           data-slot="form-dialog"
+          data-nested-ok={nestedOk ? "" : undefined}
           data-keyboard-open={isKeyboardOpen ? "" : undefined}
           showCloseButton={dismissible}
           style={isCompact ? compactStyle : wideStyle}
