@@ -9,6 +9,7 @@ import {
   CommandPaletteTrigger,
 } from "@/components/ui/command-palette";
 import { Separator } from "@/components/ui/separator";
+import { SelectionBarHost } from "@/components/ui/selection-bar";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAppStyleAccountSync } from "@/hooks/useAppStyle";
@@ -43,9 +44,12 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
             </header>
             {/* flex-1 + min-h-0 inside a `h-dvh` inset (not `100vh - 3rem`): with viewport-fit=cover the
               header grows by the safe-area inset, and `vh` is the LARGE viewport on iOS. */}
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden pb-[max(env(safe-area-inset-bottom),var(--bottom-nav-h))]">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden pb-[calc(max(env(safe-area-inset-bottom),var(--bottom-nav-h))+var(--selection-bar-h))]">
               {children || <Outlet />}
             </div>
+            {/* Bulk selection bar slot (usuário, 2026-12-01): LAST child of the inset, outside the
+              scroller, so the bar sticks to the bottom of the content column. See ui/selection-bar.tsx. */}
+            <SelectionBarHost />
           </SidebarInset>
           {/* Só na casca de trabalho: tela operacional/kiosk/pública nunca monta este dialog. */}
           <AppStyleWelcomeDialog />

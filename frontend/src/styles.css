@@ -262,6 +262,25 @@ code {
   }
 }
 
+/*
+ * Bulk selection bar offset contract (padrão da frota; usuário, 2026-12-01), pure CSS: while
+ * `<SelectionBar>` renders `data-selection-bar`, its height is published here so the last list
+ * item and the toasts are never under it. Two rows (status + actions) on the narrow bar; one row
+ * from 80rem, where the content column fits the one-line pill even with the sidebar open.
+ * The shell content (bottom padding) and the toaster read it.
+ */
+:root {
+  --selection-bar-h: 0px;
+}
+:root:has([data-selection-bar]) {
+  --selection-bar-h: 7rem;
+}
+@media (width >= 80rem) {
+  :root:has([data-selection-bar]) {
+    --selection-bar-h: 4.5rem;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
