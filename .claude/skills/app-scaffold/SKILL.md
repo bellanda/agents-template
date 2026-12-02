@@ -85,6 +85,10 @@ descrevia um `useAuthStore` zustand que NÃO existe no código):
 - **Content** — um ou mais `<SidebarGroup>` → `<SidebarMenu>`. Cada item é `<SidebarMenuButton asChild
   tooltip={label} isActive={...}>` envolvendo um `<Link>`. **`tooltip` é obrigatório** — é o label
   mostrado quando colapsado. `isActive` vem de `useRouterState({ select: s => s.location.pathname })`.
+  **Menu denso** (decisão do usuário 2026-12-01, "menor pra caber mais"): o item é `h-7` com fonte um
+  degrau abaixo da base e o rótulo de grupo é `h-6`; isso mora em `ui/sidebar.tsx`, nunca em `className`
+  no `<AppSidebar>`. Não use `size="lg"` nem classe de altura/fonte em item de navegação. Tabela das
+  classes: gate `frontend` → `references/shadcn-v4-primitives.md#sidebar`.
 - **Footer** — `<DropdownMenu>` cujo trigger é `<SidebarMenuButton size="lg">` com `<Avatar>` + nome +
   email; menu com Logout `DropdownMenuItem variant="destructive"`.
 

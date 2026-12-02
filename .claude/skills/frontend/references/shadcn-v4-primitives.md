@@ -66,9 +66,34 @@ entradas do JSON aceitam as duas. Escape no call site: `pointer-coarse:min-h-0 p
 
 ## Abas
 
-`Tabs` horizontal é um container nomeado e a lista escolhe a forma (cheia, compacta, só-ícone,
-`Select`) pela largura da PRÓPRIA `Tabs`. Nunca há 2ª linha: o `h-8` fixo do upstream fazia a 2ª
-linha sobrepor o conteúdo, e triggers `flex-1` esticavam. A regra de uso está em `responsive-tabs.md`.
+`Tabs` é um container nomeado e a lista escolhe a forma (cheia, compacta, só-ícone, `Select`) pela
+largura da PRÓPRIA `Tabs`. Nunca há 2ª linha: o `h-8` fixo do upstream fazia a 2ª linha sobrepor o
+conteúdo, e triggers `flex-1` esticavam. Desde 2026-12-01 `ui/tabs.tsx` deixou de ser primitiva por
+app: é **widget compartilhado** (um visual só, ícone obrigatório, shimmer no ativo), então
+`shadcn add tabs --overwrite` é proibido; as entradas do JSON ficam como rede extra. A regra de uso
+está em `responsive-tabs.md`.
+
+## Sidebar
+
+Menu mais denso para caber mais itens (usuário 2026-12-01). `sidebar.tsx` continua por app (ícone
+do gatilho e raio são identidade; o nexarena está na base `new-york`), então a mudança é reaplicada
+em cada um e travada pelo JSON:
+
+| Onde                                    | Antes              | Agora                                                       |
+| --------------------------------------- | ------------------ | ----------------------------------------------------------- |
+| `sidebarMenuButtonVariants` base        | `text-xs`/`text-sm` | fonte densa (abaixo)                                        |
+| `size.default`                          | `h-8 text-*`       | `h-7` + fonte densa + `pointer-coarse:min-h-9`              |
+| `size.sm`                               | `h-7 text-xs`      | `h-6` + fonte densa + `pointer-coarse:min-h-9`              |
+| `size.lg` (rodapé do usuário)           | `h-12`             | igual                                                       |
+| `SidebarGroupLabel`                     | `h-8`, `-mt-8`     | `h-6`, `group-data-[collapsible=icon]:-mt-6`                |
+| `SidebarMenuSubButton`                  | `h-7`              | `h-6` + fonte densa nos dois `size`                         |
+| `SidebarMenuAction` / `SidebarMenuBadge` | `size=default` `top-1.5` | `peer-data-[size=default]/menu-button:top-1` (centra o quadrado de 20px em 28px) |
+| `SidebarMenuSkeleton`                   | `h-8`              | `h-7`                                                       |
+
+Fonte densa = um degrau abaixo da base do app: `text-[0.71875rem]` onde era `text-xs` (kailos,
+akmeo, emporion, promoservice, template) e `text-[0.8125rem]` onde era `text-sm` (nexarena,
+optimuslar). O trilho recolhido não muda (`group-data-[collapsible=icon]:size-8!`) e o toque
+continua 36px.
 
 ## DialogContent
 

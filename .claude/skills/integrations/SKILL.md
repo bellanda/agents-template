@@ -107,6 +107,13 @@ também.
   falhar no caminho de expiração, pergunta ao gateway o estado real. Varredura que engole exceção precisa de backoff
   persistido + lista de exclusão por ciclo (linha envenenada trava a fila). Consumer JetStream falha via
   `nak_or_exhaust` (skill `infra`).
+- **Mercado Pago: `notification_url` SEMPRE com `?source_news=webhooks`** (nexarena 2026-12-01). Sem o parâmetro,
+  a mesma URL recebe o Webhook assinado (`MercadoPago WebHook v1.0`, `?data.id=…&type=payment`) e TAMBÉM o
+  IPN legado (`MercadoPago Feed v2.0`, `?id=…&topic=payment`). O IPN não passa no `x-signature`: o MP toma 401 e
+  reenvia, e o log enche de `mp_webhook_rejected` falso, que é o mesmo sinal de "secret errado". A aba IPN do
+  painel fica vazia; nada é perdido, porque o Webhook traz o mesmo evento. Teste: o corpo do `POST /v1/payments`
+  carrega a URL com o parâmetro (nexarena `test_payment_webhook_recovery.py`, optimuslar
+  `test_purchase_checkout.py`).
 - **Consulta de terceiro por CPF** (modo carrinho): exige relacionamento aceito, responde igual para CPF
   desconhecido e não vinculado, e limita tentativas falhas por usuário.
 - **Mídia que o cliente final manda no WhatsApp** é salva privada (`public=False`, visibility `tenant`) e o gate de

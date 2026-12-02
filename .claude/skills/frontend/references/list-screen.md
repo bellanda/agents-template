@@ -914,6 +914,7 @@ Estes arquivos são **o mesmo em todo app** (identidade = tokens, nunca o arquiv
 Tooltip do Radix abre e fecha no mesmo toque no celular — 2026-11-17),
 `ui/selection-bar.tsx` + `ui/selection-bar-action-list.tsx` (+ test; seleção em lote), `hooks/useListSelection.ts`, `hooks/useSelectAllMatching.ts`,
 `test/__tests__/selection-guard.test.ts` (trava da seleção em lote),
+`ui/tabs.tsx` (+ test) + `styles/tabs-shimmer.css` + `test/__tests__/tabs-guard.test.ts` (abas da frota, 2026-12-01; ver `responsive-tabs.md`),
 `hooks/useUnsavedChangesGuard.tsx`, `hooks/useRecentlyOpened.ts`, `lib/realtime/{use-resilient-stream,resilient-stream,entity-changed}.ts` (+ 3 testes; ver `realtime-and-push-actions.md`). A lista e as exceções vivem em
 `shared-widgets/shared-widgets.json` (central); o canônico de cada um é o arquivo de mesmo nome
 nesta pasta `references/` (`useRecentlyOpened.ts` = `use-recently-opened.ts`).

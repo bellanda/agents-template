@@ -179,19 +179,29 @@ standalone e são linkados no roteamento (fim do arquivo).
   `references/use-paged-list.ts` + `references/use-recently-opened.ts` + `references/list-page.ts` +
   `references/selection-bar.tsx` + `references/use-list-selection.ts` +
   `references/use-select-all-matching.ts` (canônicos).*
-- [ ] **8g. Abas que não cabem — cheio → compacto → `Select`, nunca 2ª linha.** `Tabs` é
-  `@container/tabs`; `TabsList` (`min-h-8`, `flex-nowrap`, triggers `flex-none`) com 3+ triggers
-  escolhe a forma pela LARGURA da `Tabs` e pelo nº de abas (mapa estático por faixa): cheio →
-  compacto (padding/gap menores, ícone FICA — usuário 2026-10-09) → `Select`, **automaticamente** (call site escreve
-  `<TabsList>` puro; PROIBIDO `h-auto flex-wrap` — o `h-8` fixo antigo fazia a 2ª linha sobrepor o
-  conteúdo; decisão 2026-10-09). A troca é CSS (container query) com as duas formas montadas —
-  **NUNCA `useIsMobile()`**, que resolve em `useEffect` e pisca + remonta o painel ativo. Escapes:
-  `mobile="strip"` (aba ícone-only / rótulo de 1 palavra) e `selectClassName` (quando a lista divide
-  linha flex com um vizinho). **PROIBIDO** `isMobile ? <Select…> : <TabsList…>` no call site — é
-  exatamente o que o componente substitui. **Seções por rota** (tira de `<Button asChild><Link>`)
-  com 3+ itens seguem a mesma regra: `Select` que navega abaixo de 768px + tira de `<Link>` acima,
-  um array só. *deep: `references/responsive-tabs.md` +
-  `references/tabs.tsx` (canônico).*
+- [ ] **8g. Abas — um visual só, sempre com ícone, nunca 2ª linha** (decisão do usuário 2026-12-01).
+  `ui/tabs.tsx` é widget compartilhado e não tem `variant`: lista transparente, só a aba ativa com
+  destaque (pílula `bg-primary/10` + rótulo com **shimmer**, CSS puro em `styles/tabs-shimmer.css`).
+  Todo `TabsTrigger` leva **`icon={Componente}`** (obrigatório no tipo); os filhos são só o rótulo;
+  contagem/ponto vão em **`badge`**. `Tabs` é `@container/tabs` e a lista escolhe pela
+  LARGURA da própria `Tabs`: cheio → compacto → inativas só-ícone → `Select`, **automaticamente**
+  e por CSS (**NUNCA `useIsMobile()`**: pisca e remonta o painel). 2 abas param no só-ícone (nunca
+  `Select`). **Nunca vaza**: por baixo dos degraus a lista é `max-w-full` e o rótulo das inativas
+  trunca com reticências (ícone e badge não encolhem; a ativa só trunca por último), então rótulo
+  comprido ou letra grande não estouram a página. Call site escreve `<TabsList>`
+  puro; `className` é só layout. Escapes: `mobile="strip"` (troca curta, nunca vira `Select`) e
+  `selectClassName` (lista dividindo linha com vizinho). **PROIBIDO** (trava `tabs-guard.test.ts`):
+  `variant`/`iconTier`, classe de fundo/raio/borda/fonte/padding em lista ou trigger, Radix tabs
+  fora de `ui/tabs.tsx`, `index.css` sem o import do shimmer; e também ícone como filho,
+  `isMobile ? <Select…> : <TabsList…>`, reestilizar aba para fazer stepper/filtro. **Seções por
+  rota** (rotas irmãs de um recurso) = **`SectionNav`** (`ui/section-nav.tsx`, compartilhado): mesmo
+  visual e degraus das abas, mas `<nav>` com `<Link>` de verdade e `aria-current="page"`; um array
+  `items` (`icon` obrigatório), `renderLink={(s, link) => <Link to={s.to} {...link} />}` e
+  `onNavigate` para o `Select`. PROIBIDO a tira à mão `<Button asChild variant={ativa ? … : …}><Link>`
+  com `flex-wrap`/`Select md:hidden` próprio (a trava reprova). Atalho de variante fixa ("Ver na
+  agenda") continua botão. *deep: `references/responsive-tabs.md` + `references/tabs.tsx` +
+  `references/section-nav.tsx` + `references/tabs-shimmer.css` + `references/tabs-guard.test.ts`
+  (canônicos).*
 - [ ] **8h. Máscaras de input — nunca `onChange` ad-hoc.** Campo pt-BR com formato (telefone, CPF,
   CNPJ, CEP, data, **placa**) → **`MaskedInput`** (`ui/masked-input.tsx`, `react-imask`) com
   `mask: "phone" | "cpf" | "cnpj" | "cep" | "date" | "plate"`. `value`/`onChange` trafegam o valor
@@ -409,10 +419,11 @@ linha rótulo + controle ou em grupo de botões: rode o `qa:visual` da rota (ite
 - `references/overlays.md` — Dialog vs Sheet vs Drawer, tamanhos, geometria à prova de viewport na
   base do `DialogContent` (por que `max-h` + um único `overflow-y-auto` contêm os dois eixos),
   deep-link via search param, anti-padrões.
-- `references/responsive-tabs.md` + `references/tabs.tsx` — abas responsivas (3+ triggers viram
-  `Select` abaixo de 768px, automático e por CSS; context de valor espelhado do Radix; coleta de
-  triggers na árvore; escapes `mobile="strip"`/`selectClassName`; mata o `isMobile ? Select : TabsList`
-  no call site).
+- `references/responsive-tabs.md` + `references/tabs.tsx` (+ `tabs.test.tsx`, `tabs-shimmer.css`,
+  `tabs-guard.test.ts`) — abas da frota, widget compartilhado: um visual (transparente, ícone
+  obrigatório, ativo em pílula com shimmer CSS), degraus cheio → compacto → só-ícone → `Select`
+  pela largura da própria `Tabs`, props `icon`/`badge`, escapes `mobile="strip"`/`selectClassName`,
+  trava de call site.
 - `references/mobile-keyboard.md` + `references/form-dialog.tsx` — FormDialog (3 faixas ancoradas na
   visual viewport; por que `dvh` não resolve o teclado no iOS; meta viewport + safe-area; tabela de
   `size`; supressão dupla de autofocus; o que dá pra testar em jsdom/Playwright e o que exige device).

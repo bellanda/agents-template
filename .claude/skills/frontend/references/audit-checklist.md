@@ -41,7 +41,7 @@ rg -n "transform|translate" frontend/src/components/ui/form-dialog.tsx
 # largura útil: grid/flex de página em viewport (deveria ser @…/main:), dialog com vh/vw, abas com h-auto, subtítulo sem truncate
 rg -n "\b(sm|md|lg|xl):(grid-cols|flex-row)" frontend/src/routes frontend/src/components --glob '!**/ui/**'
 rg -n "h-\[\d+vh\]|max-h-\[\d+vh\]|w-\[\d+vw\]" frontend/src --glob '!**/ui/**'
-rg -n "<TabsList[^>]*(h-auto|flex-wrap)" frontend/src
+rg -n "<TabsList[^>]*(h-auto|flex-wrap|variant=|iconTier|bg-)" frontend/src
 rg -n "subtitle" frontend/src/components/layouts | rg -v "truncate"
 # campo nativo < 16px → auto-zoom do iOS
 rg -n "text-(xs|sm)" frontend/src/components/ui/{input,textarea,command,input-group,combobox}.tsx
@@ -114,7 +114,7 @@ rg -o 'Content-Security-Policy "[^"]*"' config/nginx/snippets/security-headers-b
 - [ ] **`\@` literal em className** (`rg -n '\\@' src`) → classe não compila e o layout quebra calado;
       vem de escape de shell em edição em massa (`sd`/`sed`). Edite com Edit/script Python.
 - [ ] **Wrapper de conteúdo do shell sem `@container/main`** → adicionar (e no `<main>` do full-bleed).
-- [ ] **`TabsList` com `h-auto`/`flex-wrap`** → remover; o componente compacta e vira `Select`.
+- [ ] **`TabsList` com `h-auto`/`flex-wrap`/`variant`/classe de fundo, ou `TabsTrigger` sem `icon`** → remover a classe e passar `icon={…}` (contagem em `badge`); o componente tem um visual só, compacta e vira `Select` (`responsive-tabs.md`, trava `tabs-guard.test.ts`).
 - [ ] **Subtítulo do header sem `truncate max-sm:hidden`** / bloco do título sem `min-w-0`.
 - [ ] **Título do header com `truncate` no celular** → até 2 linhas (`max-sm:line-clamp-2
       max-sm:leading-tight max-sm:text-balance` + `sm:truncate`); os botões do header ficam todos
