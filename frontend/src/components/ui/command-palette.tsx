@@ -173,7 +173,9 @@ export function CommandPalette({
       open={open}
       onOpenChange={setOpen}
       title="Buscar"
-      description="Ir para uma tela, abrir um veículo ou um contato"
+      // Screen-reader text of a SHARED widget: no app-specific nouns (it said "veículo" in
+      // nexarena and akmeo until 2026-12-02).
+      description="Ir para uma tela ou buscar um registro"
       showCloseButton={false}
       className="top-[8svh] translate-y-0 sm:max-w-xl"
     >
