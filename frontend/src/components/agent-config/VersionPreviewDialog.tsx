@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { RotateCcw } from "lucide-react";
+import { FileText, GitCompare, RotateCcw } from "lucide-react";
 import { useMemo } from "react";
 
 const ROW_STYLES = {
@@ -138,8 +138,14 @@ export function VersionPreviewDialog({
 
             <Tabs key={version.version} defaultValue="text">
               <TabsList>
-                <TabsTrigger value="text">Texto</TabsTrigger>
-                {showDiff && <TabsTrigger value="diff">Diferenças</TabsTrigger>}
+                <TabsTrigger value="text" icon={FileText}>
+                  Texto
+                </TabsTrigger>
+                {showDiff && (
+                  <TabsTrigger value="diff" icon={GitCompare}>
+                    Diferenças
+                  </TabsTrigger>
+                )}
               </TabsList>
               <TabsContent value="text" className="rounded-md border p-4 text-sm leading-relaxed">
                 <MarkdownPreview source={version.markdown} emptyHint="Versão sem texto." />

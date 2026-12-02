@@ -8,7 +8,7 @@
     "kind: `deviation` = o registry NAO traz, reaplicar apos todo `shadcn add --overwrite`; `invariant` = o registry ja traz hoje, a entrada so impede regressao (o upstream diff nao a trata como desvio).",
     "Regex no subconjunto comum a JavaScript e Python (o teste e TS, o diff e Python). Primitiva ausente no app = entrada pulada. Adicionar/aposentar desvio: stack-upgrade.md."
   ],
-  "updated": "2026-11-30",
+  "updated": "2026-12-01",
   "deviations": [
     {
       "id": "card-root-owns-vertical-rhythm",
@@ -167,14 +167,15 @@
       "id": "tabs-list-single-row",
       "kind": "deviation",
       "file": "tabs.tsx",
-      "within": "tabsListVariants",
+      "within": "TABS_LIST_CLASS",
       "must_contain": [
-        "(?<!coarse:)min-h-[89](?![\\w-])",
+        "(?<![\\w:-])min-h-9(?![\\w-])",
         "(?<![\\w-])flex-nowrap(?![\\w-])",
-        "min-h-9(?![\\w-])"
+        "(?<![\\w:-])bg-transparent(?![\\w-])",
+        "(?<![\\w:-])max-w-full(?![\\w-])"
       ],
-      "must_not_contain": ["(?<![\\w:-])flex-wrap(?![\\w-])"],
-      "reason": "Nunca 2a linha de abas (o h-8 fixo antigo fazia a 2a linha sobrepor o conteudo): min-h (8, ou 9 nos styles de base maior) + flex-nowrap, e 36px no toque (pointer-coarse:min-h-9, ou a propria base min-h-9).",
+      "must_not_contain": ["(?<![\\w:-])flex-wrap(?![\\w-])", "(?<![\\w:-])bg-muted(?![\\w-])"],
+      "reason": "Nunca 2a linha de abas (o h-8 fixo antigo fazia a 2a linha sobrepor o conteudo): min-h-9 (36px, tambem no toque) + flex-nowrap + max-w-full (a lista nunca passa do container; quem encolhe sao os triggers, F2 2026-12-01). Lista sempre transparente, sem trilho cinza (usuario 2026-12-01). O arquivo inteiro e widget compartilhado (shared-widgets.json); as classes vivem na constante TABS_LIST_CLASS.",
       "since": "2026-10-09",
       "ref": "shadcn-v4-primitives.md#abas"
     },
@@ -182,15 +183,17 @@
       "id": "tabs-trigger-touch-and-no-stretch",
       "kind": "deviation",
       "file": "tabs.tsx",
-      "within": "TabsTrigger",
+      "within": "TABS_TRIGGER_CLASS",
       "must_contain": [
-        "(?<![\\w:-])flex-none(?![\\w-])",
-        "pointer-coarse:min-h-9",
+        "(?<![\\w:-])grow-0(?![\\w-])",
+        "(?<![\\w:-])min-h-9(?![\\w-])",
+        "(?<![\\w:-])min-w-8(?![\\w-])",
         "pointer-coarse:min-w-9"
       ],
-      "reason": "Trigger nao estica (flex-none; a largura e do rotulo) e aba de rotulo curto tem 36px no toque.",
+      "reason": "Trigger nao estica (grow-0; a largura e do rotulo), tem 36px de altura sempre (min-h-9, usuario 2026-12-01: abas maiores) e de largura no toque; encolhe ate o icone (min-w-8 + shrink alto, rotulo trunca) para a lista nunca estourar a tela (F2 2026-12-01). As classes vivem na constante TABS_TRIGGER_CLASS (compartilhada com ui/section-nav.tsx).",
       "since": "2026-10-09",
-      "ref": "shadcn-v4-primitives.md#abas"
+      "ref": "shadcn-v4-primitives.md#abas",
+      "must_not_contain": ["(?<![\\w:-])flex-1(?![\\w-])", "(?<![\\w:-])grow(?![\\w\\[-])"]
     },
     {
       "id": "command-input-phone-font-and-touch",
@@ -294,9 +297,34 @@
         "(?<![\\w\"-])default:\\s*\"[^\"]*pointer-coarse:min-h-9",
         "(?<![\\w\"-])sm:\\s*\"[^\"]*pointer-coarse:min-h-9"
       ],
-      "reason": "Item de menu da sidebar (h-8/h-7) com 36px no toque; `lg` ja e h-12.",
+      "reason": "Item de menu da sidebar (h-7/h-6) com 36px no toque; `lg` ja e h-12.",
       "since": "2026-11-30",
       "ref": "shadcn-v4-primitives.md#alvo-de-toque"
+    },
+    {
+      "id": "sidebar-menu-button-dense",
+      "kind": "deviation",
+      "file": "sidebar.tsx",
+      "within": "sidebarMenuButtonVariants",
+      "must_contain": [
+        "(?<![\\w\"-])default:\\s*\"[^\"]*(?<![\\w:-])h-7(?![\\w-])",
+        "(?<![\\w\"-])default:\\s*\"[^\"]*text-\\[0\\.(?:71875|8125)rem\\]",
+        "(?<![\\w\"-])sm:\\s*\"[^\"]*(?<![\\w:-])h-6(?![\\w-])"
+      ],
+      "reason": "Menu mais denso para caber mais itens (usuario 2026-12-01): item h-7 (era h-8) e fonte um degrau menor (0.71875rem onde a base era text-xs, 0.8125rem onde era text-sm).",
+      "since": "2026-12-01",
+      "ref": "shadcn-v4-primitives.md#sidebar"
+    },
+    {
+      "id": "sidebar-group-label-dense",
+      "kind": "deviation",
+      "file": "sidebar.tsx",
+      "within": "SidebarGroupLabel",
+      "must_contain": ["(?<![\\w:-])h-6(?![\\w-])", "group-data-\\[collapsible=icon\\]:-mt-6"],
+      "must_not_contain": ["(?<![\\w:-])h-8(?![\\w-])", "group-data-\\[collapsible=icon\\]:-mt-8"],
+      "reason": "Rotulo de grupo h-6 (era h-8); o -mt do modo icone acompanha a altura, senao sobra um vao ao recolher.",
+      "since": "2026-12-01",
+      "ref": "shadcn-v4-primitives.md#sidebar"
     },
     {
       "id": "label-is-selectable",

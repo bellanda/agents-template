@@ -70,22 +70,13 @@ export const SandboxTabsBar = ({ className, ...props }: SandboxTabsBarProps) => 
 export type SandboxTabsListProps = ComponentProps<typeof TabsList>;
 
 export const SandboxTabsList = ({ className, ...props }: SandboxTabsListProps) => (
-  <TabsList
-    className={cn("h-auto rounded-none border-0 bg-transparent p-0", className)}
-    {...props}
-  />
+  <TabsList className={className} {...props} />
 );
 
 export type SandboxTabsTriggerProps = ComponentProps<typeof TabsTrigger>;
 
 export const SandboxTabsTrigger = ({ className, ...props }: SandboxTabsTriggerProps) => (
-  <TabsTrigger
-    className={cn(
-      "text-muted-foreground data-[state=active]:border-primary data-[state=active]:text-foreground rounded-none border-0 border-b-2 border-transparent px-4 py-2 text-sm font-medium transition-colors data-[state=active]:bg-transparent data-[state=active]:shadow-none",
-      className
-    )}
-    {...props}
-  />
+  <TabsTrigger className={className} {...props} />
 );
 
 export type SandboxTabContentProps = ComponentProps<typeof TabsContent>;

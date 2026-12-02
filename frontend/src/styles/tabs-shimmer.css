@@ -1,0 +1,55 @@
+/* FLEET TABS SHIMMER. Shared file: byte-identical in every app (shared-widgets.json). Edit the
+   canonical in the central config (skills/frontend/references/tabs-shimmer.css), never this copy.
+   The app's CSS entry imports it once: `@import "./styles/tabs-shimmer.css";` (enforced by
+   `src/test/__tests__/tabs-guard.test.ts`).
+
+   What: the label of the ACTIVE tab (`ui/tabs.tsx`; the active link of `ui/section-nav.tsx`
+   carries the same `data-slot`/`data-state`, so it is covered too) gets a translucent band of the brand colour
+   sweeping left to right every 2.5 s, the "AI is thinking" look (user decision 2026-12-01).
+   CSS only: no motion library, no timer, nothing to clean up. Only the active label moves, so a
+   page never has more than one shimmer per tab strip.
+
+   Colours: `--tabs-ink` is set by the trigger (brand mixed toward the foreground, readable in
+   light and dark and under every app's `--primary`). The band is the pure brand at 55% alpha, so
+   the text never drops below about half strength and only for an instant.
+
+   Off when the person asks for less motion, where `background-clip: text` is missing, and in the
+   "Alto contraste" style (the one style that is maximum contrast on purpose): there the label is
+   plain ink. */
+
+@keyframes tabs-shimmer-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((background-clip: text) or (-webkit-background-clip: text)) {
+    :root:not([data-style="alto-contraste"])
+      [data-slot="tabs-trigger"][data-state="active"]
+      [data-slot="tabs-label"] {
+      --tabs-shimmer-ink: var(--tabs-ink, var(--primary));
+      --tabs-shimmer-band: color-mix(in oklab, var(--primary) 55%, transparent);
+      /* The image is 3x the label and the band sits in its middle third: at 100% the band is
+         off the left edge, at 0% off the right edge, so each cycle is one full pass. */
+      background-image: linear-gradient(
+        100deg,
+        var(--tabs-shimmer-ink) 0%,
+        var(--tabs-shimmer-ink) 42%,
+        var(--tabs-shimmer-band) 50%,
+        var(--tabs-shimmer-ink) 58%,
+        var(--tabs-shimmer-ink) 100%
+      );
+      background-size: 300% 100%;
+      background-repeat: no-repeat;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      color: transparent;
+      animation: tabs-shimmer-sweep 2.5s linear infinite;
+    }
+  }
+}

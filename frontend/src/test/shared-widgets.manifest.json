@@ -68,7 +68,12 @@
     "frontend/src/components/ui/selection-bar.test.tsx": "071c498455d507f4bdf4a9aa8d52557dbc9b79a251af5e65f3044c07ac2c476d",
     "frontend/src/hooks/useListSelection.ts": "f64d02bfc9e3899c66377c1444b2641f786e128f731a2536e115fb928371181a",
     "frontend/src/hooks/useSelectAllMatching.ts": "b4fff29026547219d341766fcc0b3802a4a66dc1c492b632c93a335be42cfc10",
-    "frontend/src/test/__tests__/selection-guard.test.ts": "11d9511ebf47fd6eedc85a49254e4360a4f1f10634fbd92a59499431ba4ad7c2"
+    "frontend/src/test/__tests__/selection-guard.test.ts": "11d9511ebf47fd6eedc85a49254e4360a4f1f10634fbd92a59499431ba4ad7c2",
+    "frontend/src/components/ui/tabs.tsx": "513b19091613696bdf9f45dc44b76fae19958360d22aae65aa43ca27a505e6c0",
+    "frontend/src/components/ui/tabs.test.tsx": "5e5040d3c8053f371d5195760a3cd7c44b8fccf0f0bbace790cad956e8c9025c",
+    "frontend/src/components/ui/section-nav.tsx": "8ebfac21078a9b7ccc61595e23820772d2fc2f648cce33e5925d12392c552f1f",
+    "frontend/src/styles/tabs-shimmer.css": "1d6d3a59368bfb81e86c7ae7d5f593bcf4e15470c5514007d7db6599110a864d",
+    "frontend/src/test/__tests__/tabs-guard.test.ts": "0236fbbe2cd9fb743cd2ba803733251dc9be7fe017c21155a9f0fbce52211de8"
   },
   "exceptions": {},
   "optional": "the template ships a minimal subset; a shared file it does not have is fine, but if present it must match"
