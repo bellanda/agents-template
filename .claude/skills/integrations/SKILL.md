@@ -1,6 +1,6 @@
 ---
 name: integrations
-description: PORTÃO obrigatório de integrações com plataformas externas (hoje Meta — Facebook Login for Business, WhatsApp Business Cloud API, Instagram Graph; depois Stripe/Mercado Pago). INVOCAR ANTES de criar/alterar QUALQUER integração — `/webhooks/meta/{deauthorize,data-deletion}` ou `/webhooks/whatsapp`, `FB.login`/Embedded Signup e exchange de `code`, HMAC de webhook (`signed_request`, `X-Hub-Signature-256`), `facebook_user_id` em `portal_connections`, `META_APP_SECRET`/`WHATSAPP_WEBHOOK_VERIFY_TOKEN`/`meta_app_id`/`meta_es_config_id`. INVOCAR TAMBÉM para ENVIO de mensagem e política de plataforma — janela de 24h, templates, campanha/disparo em massa, opt-in/opt-out, quality rating e teto do número, CUSTO por mensagem (`pricing` do webhook de status, `whatsapp_message_charges`, teto mensal de campanha), LIGAÇÕES DE VOZ do WhatsApp (Calling API, webhook `calls`, WebRTC, `pre_accept`/`accept`), App Review, prompt de agente de IA que fala com cliente final (disclosure), e ORDEM/PRONTIDÃO do setup WhatsApp + IA (`setup-readiness`, atendente sem linha). Checklist de invariantes (1 Meta App por SaaS, HMAC com `compare_digest`, webhook 200 em <10s, opt-in e janela de 24h, nada de segredo em log) + roteia pras references. NÃO confundir com o gate `auth` (login do usuário) — aqui é SaaS↔plataforma externa.
+description: PORTÃO obrigatório de integrações com plataformas externas (hoje Meta — Facebook Login for Business, WhatsApp Business Cloud API, Instagram Graph; e Mercado Pago — API de Orders, OAuth da conta do lojista, Pix/Checkout Pro, webhook de pagamento, estorno, varredura de pagamentos; depois Stripe). INVOCAR ANTES de criar/alterar QUALQUER integração — `/webhooks/meta/{deauthorize,data-deletion}` ou `/webhooks/whatsapp`, `FB.login`/Embedded Signup e exchange de `code`, HMAC de webhook (`signed_request`, `X-Hub-Signature-256`), `facebook_user_id` em `portal_connections`, `META_APP_SECRET`/`WHATSAPP_WEBHOOK_VERIFY_TOKEN`/`meta_app_id`/`meta_es_config_id`. INVOCAR TAMBÉM para ENVIO de mensagem e política de plataforma — janela de 24h, templates, campanha/disparo em massa, opt-in/opt-out, quality rating e teto do número, CUSTO por mensagem (`pricing` do webhook de status, `whatsapp_message_charges`, teto mensal de campanha), LIGAÇÕES DE VOZ do WhatsApp (Calling API, webhook `calls`, WebRTC, `pre_accept`/`accept`), App Review, prompt de agente de IA que fala com cliente final (disclosure), e ORDEM/PRONTIDÃO do setup WhatsApp + IA (`setup-readiness`, atendente sem linha). Checklist de invariantes (1 Meta App por SaaS, HMAC com `compare_digest`, webhook 200 em <10s, opt-in e janela de 24h, nada de segredo em log) + roteia pras references. NÃO confundir com o gate `auth` (login do usuário) — aqui é SaaS↔plataforma externa.
 ---
 
 # Integrations — O Portão (plataformas externas)
@@ -46,6 +46,10 @@ também.
   (`GET /setup-readiness`, 409 ao conectar o número ou ligar o agente sem os passos), "inativo = sem IA"
   (sem linha / desligado / instrução em branco → nenhuma chamada de modelo para atender), atendente de
   plataforma (nexarena) → **`references/whatsapp-ai-setup.md`**.
+- [ ] **8. Pagamento online (Mercado Pago)** — Orders × Payments (integração nova nasce em Orders), OAuth da
+  conta do lojista (refresh que gira), Pix inline + cartão por link, idempotência pelo id da linha, mapa de
+  status, "a IA conversa, o servidor decide", ledger + porta única + varredura + estorno, testes obrigatórios,
+  portão de sandbox, setup do painel → **`references/mercadopago-orders.md`**.
 
 ## Invariantes não negociáveis (sempre)
 
@@ -106,14 +110,17 @@ também.
   pagamento tem varredura de pagamentos abertos que já têm id no gateway (`get_payment` + aplicar) e, se o cancel
   falhar no caminho de expiração, pergunta ao gateway o estado real. Varredura que engole exceção precisa de backoff
   persistido + lista de exclusão por ciclo (linha envenenada trava a fila). Consumer JetStream falha via
-  `nak_or_exhaust` (skill `infra`).
+  `nak_or_exhaust` (skill `infra`). Arquitetura completa (porta única, varredura, estorno) →
+  `references/mercadopago-orders.md` §6.
 - **Mercado Pago: `notification_url` SEMPRE com `?source_news=webhooks`** (nexarena 2026-12-01). Sem o parâmetro,
   a mesma URL recebe o Webhook assinado (`MercadoPago WebHook v1.0`, `?data.id=…&type=payment`) e TAMBÉM o
   IPN legado (`MercadoPago Feed v2.0`, `?id=…&topic=payment`). O IPN não passa no `x-signature`: o MP toma 401 e
   reenvia, e o log enche de `mp_webhook_rejected` falso, que é o mesmo sinal de "secret errado". A aba IPN do
   painel fica vazia; nada é perdido, porque o Webhook traz o mesmo evento. Teste: o corpo do `POST /v1/payments`
   carrega a URL com o parâmetro (nexarena `test_payment_webhook_recovery.py`, optimuslar
-  `test_purchase_checkout.py`).
+  `test_purchase_checkout.py`). Vale para a `notification_url` por requisição da API de Payments (legado) e da
+  preferência do Checkout Pro; na API de Orders o webhook é configurado no painel da aplicação →
+  `references/mercadopago-orders.md` §1 e §9.
 - **Consulta de terceiro por CPF** (modo carrinho): exige relacionamento aceito, responde igual para CPF
   desconhecido e não vinculado, e limita tentativas falhas por usuário.
 - **Mídia que o cliente final manda no WhatsApp** é salva privada (`public=False`, visibility `tenant`) e o gate de
@@ -139,3 +146,4 @@ também.
 - `references/whatsapp-calling.md` — ligações de voz do WhatsApp (Calling API) atendidas no app via WebRTC: requisitos da Meta (teto ≥2K do portfólio, campo `calls` no webhook, sem coexistência), ajustes do número (só liga/desliga, ícone sempre `DEFAULT`), botão de ligação, fluxo connect→answer→terminate, lista de quem atende, push tocando (Android × iOS), seção "Ligações". Canônico kailos (v1 emporion).
 - `references/whatsapp-ai-setup.md` — setup do módulo WhatsApp + IA: ordem do hub, prontidão/travas 409, "inativo = sem IA", atendente de plataforma (decisão 2026-11-07).
 - `references/human-handoff-queues.md` — equipes (filas humanas) e handoff do agente de IA (schema, tool, bloco de prompt, SLA/rodízio, API, UI; "Equipes" na tela, `queue` no código).
+- `references/mercadopago-orders.md` — pagamento online com Mercado Pago pela API de Orders: Orders × Payments (decisão 2026-12-02), OAuth da conta do lojista, Pix (Checkout Transparente) e cartão (Checkout Pro), idempotência, mapa de status, cancelamento/estorno, invariantes "a IA conversa, o servidor decide", arquitetura (ledger, porta única, varredura), testes obrigatórios, portão de sandbox e setup do painel. Canônico emporion.

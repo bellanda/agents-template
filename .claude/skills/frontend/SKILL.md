@@ -386,7 +386,7 @@ Padronizadas em 2026-10-01 (código canônico = kailos, salvo onde indicado). N�
 | Módulo com muitas áreas → 1 item na sidebar + hub de cards          | `references/module-hub.md`                        |
 | Equipes (filas humanas do atendente de IA): grid de cards + editor  | `references/queues-editor.md`                     |
 | Horário de funcionamento semanal (grupos de dias com o mesmo horário) | `references/business-hours-editor.md` (+ `business-hours-groups.ts`) |
-| Inbox WhatsApp `/chat` (conversas, janela, envio otimista, SSE)     | `references/whatsapp-inbox.md`                    |
+| Inbox WhatsApp `/chat` (conversas, janela, envio otimista, SSE, ações de andamento no cabeçalho) | `references/whatsapp-inbox.md`                    |
 | Aparência do app (dialog de estilos + tamanho da letra, claro/escuro, bases suavizadas clara/escura, `data-style`, `data-font-size`) | `references/app-styles.md` (+ `app-styles/*.css`) |
 | Tempo real SSE por usuário (patch com `setQueryData`) + push com botões de ação | `references/realtime-and-push-actions.md` |
 | Quadro kanban (dnd-kit, colunas com keyset, lote, SLA ao vivo)      | `references/kanban-board.md`                      |
@@ -456,7 +456,8 @@ linha rótulo + controle ou em grupo de botões: rode o `qa:visual` da rota (ite
   canônico, frota 2026-11-07): catálogo `APP_STYLES`, store/hook/dialog/prévia, `PATCH
   /accounts/me/ui-preferences`, bases clara/escura suavizadas (`light-base.css`, `dark-base.css`) e os estilos genéricos (Nítido default).
 - `references/whatsapp-inbox.md` — inbox `/chat` do kailos (layout lista/janela, SSE keyed por ORG e
-  nunca pelo contato ativo, envio otimista, tema `--wa-*`); nexarena adota sem equipes.
+  nunca pelo contato ativo, envio otimista, tema `--wa-*`, ações de andamento no cabeçalho = gêmeas das
+  da IA pelo mesmo service); nexarena adota sem equipes.
 - `references/realtime-and-push-actions.md` — um SSE por usuário na casca (reconexão com backoff+jitter,
   resync ao reabrir, patch por `setQueryData`, teto de frames + `batch`) e push com botões (token HMAC
   de uso único por botão, endpoint sem sessão sempre 204, iOS via deep link `?crmq=`).

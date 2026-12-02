@@ -421,6 +421,47 @@ cursor e um `OR` que o planner frequentemente recusa transformar em range scan �
 E keyset não dá `total`, que o `EntityPicker` precisa. Reavaliar só se um tenant passar de ~10⁶ linhas
 numa lista **e** rolar fundo nela; se só o primeiro for verdade, a resposta é outra UI, não outro cursor.
 
+## Timeline por keyset `before` (chat, conversa, feed de eventos)
+
+Timeline NÃO é lista `PagedResponse`: abre pelo FIM (o mais novo), cresce para trás, e recebe linha
+nova por SSE enquanto está aberta. Daí: cursor em vez de `skip` (um insert entre dois fetches desloca
+o offset e repete linha), sem `total` (ninguém mostra "X de Y" num chat) e sem `sort` do cliente. O
+keyset recusado acima era para sort arbitrário; aqui a chave é uma só, única e NOT NULL.
+
+Incidente de prod 2026-12-02 (kailos): o chat lia `ORDER BY m.id ASC LIMIT 200`, as 200 mais ANTIGAS;
+a conversa de 211 mensagens escondia as 11 mais novas. **Ascendente + `LIMIT` em timeline é proibido.**
+
+```sql
+-- $3 = before (NULL = página mais nova), $4 = limit + 1 (sentinela → has_more_before)
+SELECT … FROM whatsapp_messages m
+WHERE m.organization_id = $1 AND m.contact_id = $2
+  AND ($3::uuid IS NULL OR m.id < $3)
+ORDER BY m.id DESC
+LIMIT $4
+```
+
+- **Endpoint:** `GET …?before=<id>&limit=50` (default 50, `le=200`; constantes no service da
+  timeline, não em `list_params.py`). O service corta a sentinela e INVERTE: a resposta sai
+  ascendente (ordem de exibição), com `has_more_before`. Sem `total`, sem `skip`.
+- **Chave:** `id` `uuidv7()` já é a ordem de exibição. Id não ordenado no tempo (serial importado,
+  uuid4) → keyset composto `(created_at, id) < ($3, $4)` com `ORDER BY created_at DESC, id DESC`
+  (colunas NOT NULL; o cursor leva os dois valores).
+- **Índice:** `(escopo…, id)`, ex. `ix_whatsapp_messages_org_contact_id (organization_id,
+  contact_id, id)`; o scan reverso serve o `DESC`. No composto: `(escopo…, created_at, id)`.
+- **Dado lateral na mesma timeline** (eventos de estado, em tabela própria) é paginado pela MESMA
+  janela de ids da página, nunca por `LIMIT` próprio: `[id mais antigo da página, before)`. Borda
+  inferior aberta quando `has_more_before = false` (a última página leva o que é anterior a toda
+  mensagem); superior aberta na página 1 (eventos depois da última mensagem aparecem). Sem isso os
+  eventos antigos empilham em cima da mensagem mais antiga carregada.
+- **Efeito colateral só na página 1:** cabeçalho, SLA e marcar como lida rodam sem `before`;
+  página antiga é leitura pura.
+
+Canônico: kailos `services/portals/whatsapp/chat_timeline_page.py` +
+`whatsapp_message_repository.list_chat_page_by_contact` +
+`conversation_state_event_repository.list_by_contact(from_id, before_id)`; teste
+`tests/whatsapp/test_chat_message_pages.py`. Frontend: gate `frontend` → `whatsapp-inbox.md`,
+"Timeline paginada".
+
 ## Checklist de verificação (rodar antes de replicar o padrão)
 
 ```sql
@@ -444,6 +485,8 @@ EXPLAIN (ANALYZE, BUFFERS) SELECT COUNT(*) FROM customers WHERE …;
 - **NUNCA** `response_model=list[...]` num endpoint de coleção — é `PagedResponse[T]`.
 - **NUNCA** `total=len(items)` — é sempre o `COUNT(*)` real.
 - **NUNCA** endpoint de coleção sem `LIMIT`.
+- **NUNCA** `ORDER BY … ASC LIMIT n` numa timeline (devolve as n mais antigas), nem `OFFSET` ou
+  `limit` crescente nela — keyset `before`, mais nova primeiro.
 - **NUNCA** duas `CREATE INDEX CONCURRENTLY` no mesmo arquivo dbmate — falha com `25001` mesmo com
   `transaction:false` (um índice por arquivo, ou `CREATE INDEX` normal numa migration transacional).
 - **NUNCA** `DEFAULT_PAGE_LIMIT`/`PAGE_SIZE` duplicado em route file — a constante mora em

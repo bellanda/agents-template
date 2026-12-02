@@ -12,7 +12,7 @@
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Rota                                | `routes/_authenticated/chat/index.tsx` (sem `$id`: a org vem do seletor global; `scope`/`userId` na URL via `validateSearch`)                    |
 | UI                                  | `components/whatsapp/*` — `ChatSidebar`, `ChatSearchInput`, `ChatWindow`, `ChatWindowHeader`, `ChatWindowFooter`(+`WindowBanner`), `ChatTimeline`, `MessageBubble`, `EventCard`, `DaySeparator`, `Composer`, `MobileTabBar` |
-| Dados + tempo real                  | `hooks/useWhatsAppChat.ts` (conversas infinitas, mensagens, envio otimista, retry, transferir, fechar, desbloquear, `useWhatsAppStream`)         |
+| Dados + tempo real                  | `hooks/useWhatsAppChat.ts` (conversas infinitas, mensagens em páginas `before` → `lib/whatsapp/message-pages.ts`, envio otimista, retry, transferir, fechar, desbloquear, `useWhatsAppStream`)         |
 | Transporte SSE                      | `lib/api/services/whatsapp-stream.ts` (`openWhatsAppStream`) · REST/tipos em `lib/api/services/whatsapp.ts`                                      |
 | Bolhas otimistas                    | `stores/whatsapp-optimistic-store.ts` (por `contactId`, `useSyncExternalStore`)                                                                  |
 | Tema                                | `index.css` → `.whatsapp-theme` + `.dark .whatsapp-theme` (vars `--wa-*`)                                                                         |
@@ -54,6 +54,7 @@
   `DaySeparator` `sticky top-0` dentro dela (decisão do usuário 2026-10-23, como no WhatsApp): o dia
   atual fica fixo no topo ao rolar e o separador do dia seguinte o empurra para fora. Separador fora
   da seção (dentro do wrapper de cada bolha) não fica fixo — o sticky não sai do próprio pai.
+  A `key` da `<section>` é o DIA (`dayKey`), nunca o `startIso` da 1ª linha (ver "Timeline paginada").
 - **Papéis de leitura** (`accessRole`: `read_all | assigned | historic`): `read_all`/`historic` leem e
   **não escrevem**; cada botão pergunta pela permissão que o backend cobra (`whatsapp:read_all`,
   `whatsapp:manage`), não por "é gestor".
@@ -108,12 +109,76 @@ Invariantes do stream (todas já no canônico — não remova ao adaptar):
   para o chamador distinguir "token expirou" de "backend caiu".
 - **Cleanup:** `AbortController.abort()` + `closed = true` no return do effect.
 
+## Timeline paginada — a mais nova primeiro, antigas por `before` (frota, 2026-12-02)
+
+Incidente de prod 2026-12-02 (kailos): `GET /whatsapp/conversations/{contact_id}/messages` lia
+`ORDER BY m.id ASC LIMIT 200` = as 200 mais ANTIGAS. Numa conversa de 211 mensagens a resposta nova do
+vendedor aparecia na prévia da lista e não na janela. O nexarena tinha a outra forma do mesmo erro:
+`limit` crescendo 20→40→60 (refaz tudo a cada rolagem e daria 422 depois de 200). Contrato único:
+
+**Endpoint** (SQL, índice e janela dos eventos → gate `database` → `list-pagination.md`, "Timeline por
+keyset `before`"): `GET …/messages?before=<id>&limit=50` (máx. 200) devolve as `limit` mais novas com
+`id < before`, em ordem ASCENDENTE, + `has_more_before`. Sem offset, sem total. Os `events` vêm na
+mesma página, pela mesma janela de ids. Só a página 1 (sem `before`) traz o cabeçalho (`conversation`
+com SLA, `conversation_item`) e marca lida; página antiga devolve os dois `null` e não tem efeito colateral.
+
+**Cache e hook** (`useWhatsAppMessages`):
+
+- `useInfiniteQuery` com `initialPageParam: null` e
+  `getNextPageParam: (page) => (page.hasMoreBefore ? page.items[0]?.id : undefined)`. O cache guarda
+  `pages` da mais nova para a mais antiga, cada uma ascendente.
+- `flattenChatPages` devolve o MESMO shape de antes (cabeçalho de `pages[0]`, `items`/`events` do mais
+  antigo ao mais novo, `hasMoreBefore` da página mais antiga): janela, mark-read e merge otimista não
+  mudam. O hook expõe `hasOlder`/`isFetchingOlder`/`isRefreshing`/`fetchOlder`.
+- **`fetchOlder` = `fetchNextPage({ cancelRefetch: false })`** e a tela trava botão e sentinela
+  enquanto `isRefreshing` (`isFetching && !isFetchingNextPage`). O default do TanStack CANCELA o
+  refetch do SSE em voo e monta a página antiga sobre as páginas velhas: a mensagem nova sumia da
+  janela até o próximo sinal (revisão independente 2026-12-02; teste
+  `hooks/__tests__/whatsapp-message-pages-refetch.test.tsx`).
+- Toda escrita direta no cache mira `pages[0]`: `stageOptimisticSend` lê dela, `appendSentMessage`
+  anexa nela (sem duplicar um id que qualquer página já tenha). `setQueryData` com o shape antigo quebra.
+- Invalidação do SSE por prefixo continua igual: o TanStack v5 refaz todas as páginas carregadas em
+  sequência e re-deriva cada cursor da página mais nova recém-lida, então mensagem nova desloca a janela
+  sem buraco nem duplicata. Custo aceito: N GETs por invalidação (N = páginas abertas).
+
+**Tela** (`ChatTimeline`):
+
+- Topo: `useScrollTopSentinel` (`hooks/useInfiniteList.ts`, espelho do `useInfiniteScrollSentinel`:
+  listener de scroll do `document` em capture, tolerância de 24px, sem `IntersectionObserver`) num
+  wrapper que contém o botão "Carregar mensagens anteriores", renderizado sempre que `hasOlder` —
+  conversa que não enche a tela nunca dispara scroll.
+- **Rolagem = `useChatScrollPosition`** (`hooks/`, cópia byte-idêntica de
+  `references/use-chat-scroll-position.ts` nos 3 apps com inbox). Cada linha vai num
+  `<div key data-row-key>`; o scroller tem `onScroll={handleScroll}` e `[overflow-anchor:none]`.
+  - Gruda no fim SÓ quando troca a conversa, quando a pessoa estava a ≤ 80px do fim, ou quando a linha
+    mais nova é o envio otimista dela (`tmp_`). A chave da mais nova inclui a ÚLTIMA foto do álbum.
+  - Fora disso, a **âncora de leitura** (1ª linha visível + distância ao topo) mantém a linha lida no
+    lugar: cobre página antiga entrando por cima E o refetch do SSE que desloca a janela (entra 1 linha
+    embaixo, a mais antiga sai em cima). Mensagem nova vira o botão "Novas mensagens" (sticky, altura
+    zero), nunca um pulo para o fim.
+  - `overflow-anchor: none` é obrigatório: a ancoragem nativa do Chrome compensaria de novo (pulo
+    duplo); o Safari não tem ancoragem, então só a manual vale nos dois.
+  - Nunca rolar por `timeline.length` nem por `scrollHeight` guardado antes do pedido (o desenho
+    anterior, trocado na revisão de 2026-12-02).
+- `<section>` de dia com `key={section.dayKey}` (dia local), nunca `startIso`: no prepend a 1ª linha
+  do dia muda e toda bolha/imagem remontaria.
+- Item de outra fonte (ligações, lista própria) mais antigo que a mensagem mais antiga carregada fica
+  oculto enquanto `hasOlder` (`callsInLoadedRange`), senão empilha no topo.
+
+**Canônico (kailos):** backend `services/portals/whatsapp/chat_timeline_page.py`,
+`whatsapp_message_repository.list_chat_page_by_contact`, `routes/whatsapp/chat.py#list_messages`,
+teste `tests/whatsapp/test_chat_message_pages.py`; frontend `lib/whatsapp/message-pages.ts`,
+`hooks/useWhatsAppChat.ts`, `hooks/useInfiniteList.ts`, `hooks/useChatScrollPosition.ts`,
+`components/whatsapp/ChatTimeline.tsx`, `lib/whatsapp/day-dividers.ts`, testes
+`message-pages.test.ts`, `ChatTimeline.paging.test.tsx` e `whatsapp-message-pages-refetch.test.tsx`.
+Emporion = mesmo código; nexarena troca o `limit` crescente por este contrato.
+
 ## Envio otimista
 
 `useWhatsAppSend`: `onMutate` cria bolha `tmp_<uuid>` (`status: "pending"`) no store otimista
 (a key do cache usa o MESMO `orgId` da query, senão a bolha nasce sem conversa); `onError` marca
-`failed` (a bolha fica para **retry** via `useRetryFailedMessage`); `onSuccess` remove a tmp e
-invalida mensagens + conversas. `useWhatsAppMessages` mescla servidor + tmp (mesma direção, mesmo
+`failed` (a bolha fica para **retry** via `useRetryFailedMessage`); `onSuccess` grava a mensagem real
+em `pages[0]` do cache paginado (`appendSentMessage`), remove a tmp e invalida mensagens + conversas. `useWhatsAppMessages` mescla servidor + tmp (mesma direção, mesmo
 texto, `createdAt` ≤ 60s) para a invalidação do SSE não apagar a bolha antes da resposta.
 
 **Reconciliação por `client_id` (kailos, prod 2026-10-19):** a janela de ≤ 60 s acima duplicava/trocava
@@ -316,6 +381,59 @@ atrás de `ConfirmDialog` (a IA volta a responder o cliente). Invalida conversa 
 - **Cabeçalho mobile** estilo WhatsApp (nome + "com X", ações no ⋮; Finalizar com confirmação); sem barra
   Conversas|Chat — voltar = seta/gesto. nginx precisa de `geolocation=(self)` para o GPS (localização).
 
+## Ações de andamento no cabeçalho (kailos canônico + emporion, decisão do usuário 2026-12-02)
+
+O cabeçalho só tinha ações de CONVERSA (Transferir, Devolver à IA, Número de outra pessoa, Finalizar).
+O que a IA registra sozinha (visita, venda, comprou em outro lugar, pedido, reclamação) ficava fora do
+alcance do vendedor dentro do chat. Agora ele registra o andamento do cliente sem sair da conversa.
+
+- **Toda ação manual é GÊMEA de uma ação da IA e grava pelo MESMO service/endpoint que a IA/CRM usa.**
+  Nunca caminho paralelo (métrica e CRM divergem). Escritor que só a IA chamava ganha `actor`/`source`:
+  kailos `schedule_visit_for_attendance(conn, attendance, *, actor, source, …)` em
+  `services/crm/visit_scheduling.py` (IA passa `AI_ACTOR`; humano passa `"user"`/`user_actor(id)` pela
+  rota `POST /organizations/{org}/crm/attendances/{id}/visits`). Efeito colateral que a IA aplica mora
+  em UM lugar e vale para os dois: `close_attendance_as_lost` com motivo `comprou_outro_lugar` dá
+  `ja_comprou`, igual à tool `mark_customer_already_bought`.
+- **Um hook, duas superfícies:** `useConversationProgressActions(...)` em `components/whatsapp/progress/`
+  devolve `{ items: { key, label, icon, disabledReason?, onSelect }[], dialogs: ReactNode }`. O
+  cabeçalho desenha `items` nas duas superfícies e monta `dialogs` UMA vez; o estado de aberto é por
+  ação, nunca por superfície; item de menu nunca dá `preventDefault` no `onSelect`.
+- **A troca inline ↔ ⋮ segue a largura do PRÓPRIO cabeçalho** (`@container/chatheader` +
+  `@4xl/chatheader`), não a da página: com lista de conversas + painel do cliente a coluna do chat tem
+  ~450px mesmo em 1440px, e `@2xl/main` estourava (QA visual 2026-12-02).
+  - Largo: dropdown `Registrar ▾` (ícone `LuClipboardCheck`) antes de Transferir.
+  - Estreito (inclui 1440 com as colunas laterais): tudo no ⋮ "Ações da conversa", com a seção
+    `DropdownMenuLabel` "Andamento do cliente" + separador ACIMA das ações de conversa.
+  - Item `whitespace-nowrap pointer-coarse:min-h-9`; menu `min-w-52`.
+- **Gate por item:** sem permissão = oculto; sem pré-requisito (ex.: "Sem atendimento aberto no CRM")
+  = desabilitado com o motivo em `title` + `aria-description`. Kailos: atendimento aberto E
+  (`crm:manage` OU dono), o mesmo do painel do cliente e do `authorize_edit` do backend.
+- **Ação que encerra o atendimento** mostra "Finalizar a conversa também" (marcado por default, só
+  para quem já pode finalizar a conversa) e chama o `/close` existente DEPOIS que a ação principal deu
+  certo. Kailos: "Volta depois", "Não vai comprar", "Cliente comprou › Em outro lugar".
+- **Reuse os dialogs que já existem** com props opcionais pequenas (`title`, `description`,
+  `defaultReason`, `footerExtra`); nunca clone um dialog para mudar um texto.
+- **Ação que só navega não grava:** kailos "Iniciar venda" vai para a aba Venda do carro com
+  `?tab=venda&buyer=<contactId>`; o form preenche o comprador só se o rascunho não tem nenhum (nunca
+  troca outro comprador; toast informativo) e depois tira o param da URL.
+
+| App      | Item                | Grava por                                                                                           |
+| -------- | ------------------- | --------------------------------------------------------------------------------------------------- |
+| kailos   | Iniciar venda       | navegação (acima)                                                                                   |
+| kailos   | Cliente comprou     | aqui: `PUT /vehicles/{id}/sale-buyer` em carro vendido há pouco sem comprador (também resolve a pergunta `who_bought` pendente) · do estoque → Iniciar venda · em outro lugar → perdido/`comprou_outro_lugar` |
+| kailos   | Visita marcada      | `POST …/crm/attendances/{id}/visits`                                                                |
+| kailos   | Volta depois        | Bolsão com data de retorno                                                                          |
+| kailos   | Não vai comprar     | perdido com motivo                                                                                  |
+| emporion | Novo pedido         | `POST /orgs/{org}/orders` existente, com `contact_id`/`conversation_id` provados na org             |
+| emporion | Reclamação, Sugestão | POST novo nas notas do agente, mesmo repository do `_record_note` da IA                             |
+
+Demais apps não têm inbox de vendas → não se aplica; app que ganhar inbox WhatsApp com IA que grava
+registro de negócio adota o padrão.
+
+**Verificação:** vitest com fake API por item (endpoint/corpo certos; oculto sem permissão;
+desabilitado com motivo; finalizar chama `/close`) + rotas de QA visual `chat-registrar-*` em
+390/820/1440 (menu aberto + um dialog aberto).
+
 ## Anexos, mural e mídia privada (kailos, 2026-10-09/13)
 
 - **`AttachMenu`**: clipe → lista vertical no desktop (≥md) e grade de tiles redondos no celular (Popover
@@ -365,7 +483,8 @@ Fluxo, backend, push "tocando" e requisitos da Meta → gate `integrations` → 
 Aqui só o que aparece dentro do inbox:
 
 - **Marcador na timeline** (`calls/CallEventCard.tsx`): as ligações encerradas do contato
-  (`GET .../whatsapp/calls/by-contact/{id}`, paginado) entram na timeline intercaladas por horário,
+  (`GET .../whatsapp/calls/by-contact/{id}`, paginado) entram na timeline intercaladas por horário
+  (ligação mais antiga que a mensagem mais antiga carregada fica oculta enquanto houver página anterior),
   no mesmo formato de chip do `EventCard`: "Ligação recebida · atendida por Fulano · 3:24" /
   "Ligação perdida" / "Ligação recusada". Ícone por status (`LuPhone`/`LuPhoneMissed`/`LuPhoneOff`).
 - **Selo no cabeçalho da conversa** (`calls/ActiveCallBadge.tsx`): "Em ligação · Fulano · 01:23"
@@ -398,7 +517,8 @@ emporion e nexarena ficaram assim até 2026-11-07.
 
 ## Marcar como lida — só depois do GET (emporion, 2026-11-13; kailos, 2026-11-16)
 
-O backend marca a conversa lida DENTRO do `GET …/conversations/{id}/messages`. Zerar o badge ao
+O backend marca a conversa lida DENTRO do `GET …/conversations/{id}/messages` — só na página 1
+(sem `before`); página antiga não marca nada. Zerar o badge ao
 selecionar (efeito com `selectedContactId` nas deps) escondia mensagem pendente do cliente quando o
 cache estava velho ou o GET falhava. Padrão único: `hooks/useMarkReadAfterFetch.ts`
 (`useMarkReadAfterFetch(contactId, messagesQuery, markRead, rerunOn?)`) — só chama `markRead` com
@@ -422,4 +542,9 @@ Canônico = emporion/kailos (copie os dois arquivos); notificações (`Notificat
 - **NUNCA** `h-[calc(100dvh-Xrem)]` no chat; **NUNCA** botão de enviar desabilitado com anexo e sem texto.
 - **NUNCA** `src` cru em mídia recebida (401) — `useAuthedMedia`; **NUNCA** `Reenviar` de mídia.
 - **NUNCA** `markRead` num `useEffect` só com `selectedContactId` (zera badge sem o GET ter dado certo).
+- **NUNCA** timeline lida com `ORDER BY … ASC LIMIT n` (mostra as n mais ANTIGAS) nem `limit` que
+  cresce a cada rolagem (20→40→60: refaz tudo e bate no teto); é página por `before`.
+- **NUNCA** rolar para o fim por `timeline.length`, nem `key` de seção de dia pelo horário da 1ª linha.
+- **NUNCA** `fetchNextPage()` cru na timeline (cancela o refetch do SSE e a mensagem nova some), nem
+  rolar para o fim quem está lendo o histórico: `useChatScrollPosition` + "Novas mensagens".
 - **NUNCA** inbox próprio por app — copie o do kailos; diferença legítima é só a presença de equipes.

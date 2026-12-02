@@ -117,15 +117,45 @@ export function useInfinitePages<T>({
  * dep — passar o objeto `query` como dep é o erro clássico (referência nova a cada render).
  * O NÓ é dep: a lista nasce em `isLoading` e só monta a sentinela quando a 1ª página chega.
  */
-export function useInfiniteScrollSentinel({
-  hasNextPage,
-  isFetchingNextPage,
-  fetchNextPage,
-}: {
+export function useInfiniteScrollSentinel(controls: ScrollSentinelControls) {
+  return useEdgeSentinel(controls, isBottomEdgeReached);
+}
+
+/**
+ * Espelho da sentinela acima para lista que cresce PARA CIMA (timeline de chat: a mais nova embaixo,
+ * as páginas antigas entram por cima). Mesmas regras: carrega só quando o usuário rola de verdade e
+ * o TOPO do que já está carregado entra na tela, sem `IntersectionObserver`; quem usa mostra junto
+ * o botão "Carregar … anteriores" para a lista que não enche a tela. Nasceu no incidente de
+ * 2026-12-02 (o chat mostrava só as 200 mensagens mais antigas). Quem prepende compensa o scroll
+ * (`scrollTop += Δaltura`), senão o conteúdo novo empurra o que a pessoa lia para baixo.
+ */
+export function useScrollTopSentinel(controls: ScrollSentinelControls) {
+  return useEdgeSentinel(controls, isTopEdgeReached);
+}
+
+interface ScrollSentinelControls {
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   fetchNextPage: () => unknown;
-}) {
+}
+
+type EdgeReached = (node: Element, scroller: EventTarget | null) => boolean;
+
+function isBottomEdgeReached(node: Element, scroller: EventTarget | null): boolean {
+  const visibleBottom =
+    scroller instanceof Element ? scroller.getBoundingClientRect().bottom : window.innerHeight;
+  return node.getBoundingClientRect().top <= visibleBottom + END_REACHED_TOLERANCE_PX;
+}
+
+function isTopEdgeReached(node: Element, scroller: EventTarget | null): boolean {
+  const visibleTop = scroller instanceof Element ? scroller.getBoundingClientRect().top : 0;
+  return node.getBoundingClientRect().bottom >= visibleTop - END_REACHED_TOLERANCE_PX;
+}
+
+function useEdgeSentinel(
+  { hasNextPage, isFetchingNextPage, fetchNextPage }: ScrollSentinelControls,
+  isEdgeReached: EdgeReached
+) {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const state = useRef({ hasNextPage, isFetchingNextPage, fetchNextPage });
   state.current = { hasNextPage, isFetchingNextPage, fetchNextPage };
@@ -133,22 +163,18 @@ export function useInfiniteScrollSentinel({
   useEffect(() => {
     if (!node) return;
 
-    const loadIfReachedEnd = (event: Event) => {
+    const loadIfReachedEdge = (event: Event) => {
       const current = state.current;
       if (!current.hasNextPage || current.isFetchingNextPage) return;
       const scroller = event.target;
       // Rolagem de OUTRO contêiner (um dialog, outra lista) não é desta lista.
       if (scroller instanceof Element && !scroller.contains(node)) return;
-      const visibleBottom =
-        scroller instanceof Element ? scroller.getBoundingClientRect().bottom : window.innerHeight;
-      if (node.getBoundingClientRect().top <= visibleBottom + END_REACHED_TOLERANCE_PX) {
-        current.fetchNextPage();
-      }
+      if (isEdgeReached(node, scroller)) current.fetchNextPage();
     };
 
-    document.addEventListener("scroll", loadIfReachedEnd, { capture: true, passive: true });
-    return () => document.removeEventListener("scroll", loadIfReachedEnd, { capture: true });
-  }, [node]);
+    document.addEventListener("scroll", loadIfReachedEdge, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", loadIfReachedEdge, { capture: true });
+  }, [node, isEdgeReached]);
 
   return setNode;
 }

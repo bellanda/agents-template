@@ -160,7 +160,7 @@ nomes/endpoints.
   (`unsupported | needs-install | denied | subscribed | default`, cada um por uma restrição real do
   iOS: PushManager só existe com o app na Tela de Início; `denied` é irreversível por JS → texto
   "Ajustes do aparelho", sem botão morto) + `subscribe/unsubscribe`. UI: `PushPermissionCard`
-  (na página de notificações/perfil). Apoio: `hooks/useIsStandalone.ts` (`display-mode: standalone|
+  (arquivo por app, por causa da biblioteca de ícones; renderizado pelo mural de Preferências abaixo). Apoio: `hooks/useIsStandalone.ts` (`display-mode: standalone|
   minimal-ui` + `navigator.standalone` do iOS), `lib/push/register-sw.ts`, `lib/push/vapid.ts`,
   `public/sw.js` (`push` + `notificationclick`; o push ACORDA o SW) e `public/manifest.json`
   (`display: "minimal-ui"`, `start_url: "/dashboard"`, ícones 192/512/maskable com `?v=`, `lang: pt-BR`).
@@ -169,6 +169,27 @@ nomes/endpoints.
   sem pedido explícito), **registrado no boot** via `initInstallPrompt()` no `main.tsx`. O menu do
   usuário do rodapé carrega o item **"Instalar app"** (`InstallAppMenuItem` antes do Sair +
   `InstallInstructionsDialog` irmão do `DropdownMenu`) — único lugar do botão (pwa-mobile §6).
+- **Preferências = mural de uma página** (decisão do usuário 2026-12-02: "manter um Mural One Page
+  apenas com botões e textos de título pequenos", sem rolar para ligar/desligar, e o botão geral
+  "não precisa 100% width"). O corpo da aba "Preferências" é só
+  `<NotificationPreferencesBoard />` (`components/notifications/NotificationPreferencesBoard.tsx`,
+  **widget compartilhado**, canônico `frontend/references/notification-preferences-board.tsx`; o
+  porquê de cada regra está no docstring dele):
+  - `PushPermissionCard` no topo, na MESMA grade dos avisos, num slot `@md/main:col-span-2`: largura
+    toda no celular e em 2 colunas, 2/3 em 3 colunas, metade em 4. Nunca barra de 100% no desktop.
+  - Título pequeno "Avisos" + grade `grid-cols-1 @md/main:grid-cols-2 @xl/main:grid-cols-3
+    @4xl/main:grid-cols-4` (UMA coluna no celular: rótulo longo do backend quebrava em 5 linhas na
+    grade de 2, QA visual 2026-12-02) com
+    UM `ToggleCard size="compact"` por tipo (rótulo vem do backend, chip "On"/"Off"). O toggle grava
+    `inApp` e `push` juntos: a entrega no celular é decidida por APARELHO (o card do topo).
+  - Outra tela que edita preferência de notificação (ex.: seção "Notificações" de um domínio)
+    reusa o mural com `types={[...]}` (filtro; a ordem é a do backend) e põe canal futuro como
+    `children` (célula extra no fim, ex.: tile desabilitado "WhatsApp · Em breve").
+  - **PROIBIDO:** card por tipo de aviso, descrição por tipo, par "No app"/"No celular", grade de
+    toggles montada à mão na rota, `PushPermissionCard` solto em largura total acima do mural.
+  - Teste: não há teste compartilhado; o `notifications-crud.test.tsx` de cada app cobre o mural
+    pela rota real com a API fake (ligar/desligar um tipo grava os dois flags). optimuslar não tem
+    o módulo (exceção em `shared-widgets.json`).
 - Backend (VAPID, tabela de inscrições, entrega) → gate `integrations`/`infra`.
 
 **4. O que a casca NÃO tem mais.** `ui/breadcrumb.tsx` (apagado nos 4 apps que o tinham sem uso),

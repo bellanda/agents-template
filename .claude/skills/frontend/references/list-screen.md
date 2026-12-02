@@ -915,9 +915,11 @@ Tooltip do Radix abre e fecha no mesmo toque no celular — 2026-11-17),
 `ui/selection-bar.tsx` + `ui/selection-bar-action-list.tsx` (+ test; seleção em lote), `hooks/useListSelection.ts`, `hooks/useSelectAllMatching.ts`,
 `test/__tests__/selection-guard.test.ts` (trava da seleção em lote),
 `ui/tabs.tsx` (+ test) + `styles/tabs-shimmer.css` + `test/__tests__/tabs-guard.test.ts` (abas da frota, 2026-12-01; ver `responsive-tabs.md`),
+`notifications/NotificationPreferencesBoard.tsx` (mural de Preferências de notificação, 2026-12-02; contrato na skill `app-scaffold` §3; sem teste compartilhado, cada app cobre no seu `notifications-crud.test.tsx`; optimuslar fora, não tem o módulo),
 `hooks/useUnsavedChangesGuard.tsx`, `hooks/useRecentlyOpened.ts`, `lib/realtime/{use-resilient-stream,resilient-stream,entity-changed}.ts` (+ 3 testes; ver `realtime-and-push-actions.md`). A lista e as exceções vivem em
 `shared-widgets/shared-widgets.json` (central); o canônico de cada um é o arquivo de mesmo nome
-nesta pasta `references/` (`useRecentlyOpened.ts` = `use-recently-opened.ts`).
+nesta pasta `references/` (`useRecentlyOpened.ts` = `use-recently-opened.ts`,
+`NotificationPreferencesBoard.tsx` = `notification-preferences-board.tsx`).
 
 - **Gate:** `rules.py` grava em cada app `frontend/src/test/shared-widgets.manifest.json` (sha256 do
   canônico) + `frontend/src/test/__tests__/shared-widgets-drift.test.ts`. Roda no `vitest` normal
