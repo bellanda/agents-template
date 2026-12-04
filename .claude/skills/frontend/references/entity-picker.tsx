@@ -203,10 +203,12 @@ export function EntityPicker<T>({
               // A faixa INTEIRA é o botão (contagem incluída): alvo grande, sempre à vista.
               // "Novo…" à esquerda, alinhado ao texto dos itens como mais uma opção da lista;
               // no canto direito ele ficava solto, longe de tudo (feedback 2026-10-09).
+              // `pointer-coarse:min-h-9`: 33px no celular ficava abaixo do alvo de toque de 36px
+              // (QA visual do nexarena, picker de equipe, 2026-12-02).
               <button
                 type="button"
                 onClick={startCreate}
-                className="hover:bg-muted focus-visible:bg-muted mt-1 flex w-full items-center gap-2 rounded-md border-t px-2.5 py-2 text-left text-xs outline-hidden"
+                className="hover:bg-muted focus-visible:bg-muted mt-1 flex w-full items-center gap-2 rounded-md border-t px-2.5 py-2 text-left text-xs outline-hidden pointer-coarse:min-h-9"
               >
                 <LuPlus className="size-3.5 shrink-0" />
                 <span className="font-medium">{createLabel}</span>

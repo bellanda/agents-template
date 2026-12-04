@@ -95,7 +95,7 @@ export function NotificationPreferencesBoard({
           onRetry={() => void preferences.refetch()}
         />
       ) : (
-        <LoadingTiles count={types?.length ?? LOADING_TILE_COUNT} />
+        <LoadingTiles count={types?.length ?? LOADING_TILE_COUNT}>{children}</LoadingTiles>
       )}
     </div>
   );
@@ -147,12 +147,15 @@ function PreferenceTiles({
   );
 }
 
-function LoadingTiles({ count }: { count: number }) {
+/** Skeletons plus the caller's static `children` (e.g. a disabled "Em breve" channel), so the
+ *  extra tiles do not pop in after the first load. */
+function LoadingTiles({ count, children }: { count: number; children?: ReactNode }) {
   return (
     <div className={BOARD_GRID_CLASS} aria-busy="true">
       {Array.from({ length: count }, (_, index) => (
         <Skeleton key={index} className={LOADING_TILE_CLASS} />
       ))}
+      {children}
     </div>
   );
 }
